@@ -1,26 +1,24 @@
-# recorded 2026-11-29 10:34 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
 
 === 1. branch hours: the local branch_info tool, no other agent involved
 Q: What time does the Leeds branch open?
    call branch_info({"topic": "hours", "branch": "Leeds"})
      <- branch_info: {"branch": "Leeds branch", "hours": {"Monday to Friday": "09:00 to 17:00", "Saturday": "09:00 to 12:30", "Sunday": "closed"}}
-A: The Leeds branch opens at 09:00 from Monday to Saturday.
-   [19.4 s, HTTP 200, Ask Fern model calls: 2]
+A: The Leeds branch is open Monday to Friday from 09:00 to 17:00 and on Saturday from 09:00 to 12:30. It is closed on Sundays.
+   [61.5 s, HTTP 200, Ask Fern model calls: 2]
 
 === 2. a how-to question: branch_info again
 Q: How do I report a lost card?
    call branch_info({"topic": "lost card"})
      <- branch_info: {"topic": "lost card", "answer": "Freeze the card in the app straight away, then report it lost in the app under Cards, or call us. A new card arrives in 3 to 5 working days."}
-A: Freeze the card in the app straight away, then report it lost in the app under Cards, or call us. A new card arrives in 3 to 5 working days.
-   [14.9 s, HTTP 200, Ask Fern model calls: 2]
+A: You can freeze your card in the app straight away. You should then report it as lost in the app under the Cards section, or call us. A new card will arrive in 3 to 5 working days.
+   [1.5 s, HTTP 200, Ask Fern model calls: 2]
 
 === 3. an exchange rate: Ask Fern calls the FX agent over A2A, the FX agent calls the MCP tool
 Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
-     <- fx_agent: {"result": "Based on the ECB reference rate for 2026-11-27, the exchange rate is 1.1975 EUR per GBP. \nConverting 100 GBP gives 119.75 EUR."}
-A: Based on the ECB reference rate for 2026-11-27, the exchange rate is 1.1975 EUR per GBP. 
-Converting 100 GBP gives 119.75 EUR.
-   [26.8 s, HTTP 200, Ask Fern model calls: 2]
+     <- fx_agent: {"result": "The exchange rate is 1.1975 as of 2026-11-27. For 100 GBP, the converted amount is 119.75 EUR."}
+A: The exchange rate is 1.1975 as of 2026-11-27. For 100 GBP, the converted amount is 119.75 EUR.
+   [3.8 s, HTTP 200, Ask Fern model calls: 2]
 
 === 4. the FX agent is down: Ask Fern must not invent a rate
  Container mesh-fx_agent-1  Stopping
@@ -29,12 +27,12 @@ Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
      <- fx_agent: {"result": "FX_UNAVAILABLE"}
 A: Sorry, our exchange-rate service is not available right now, so I can't give you a rate. Please try again later, or check the rates in the app.
-   [7.3 s, HTTP 200, Ask Fern model calls: 1]
+   [11.9 s, HTTP 200, Ask Fern model calls: 1]
 
 === 5. the FX agent is back
 Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
-     <- fx_agent: {"result": "The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR."}
-A: The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR.
-   [12.3 s, HTTP 200, Ask Fern model calls: 2]
+     <- fx_agent: {"result": "The exchange rate for GBP to EUR on 2026-11-27 is 1.1975. The converted amount for 100 GBP is 119.75 EUR."}
+A: The exchange rate for GBP to EUR on 2026-11-27 is 1.1975. The converted amount for 100 GBP is 119.75 EUR.
+   [12.8 s, HTTP 200, Ask Fern model calls: 2]
 # exit code 0

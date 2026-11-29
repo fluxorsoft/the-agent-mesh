@@ -5,7 +5,20 @@
 #   full   everything, with Phoenix for traces and LLM Guard in the guard (about 5.4 GiB under load)
 #   small  no Phoenix, guard runs Presidio + the URL check only (for an 8 GB laptop)
 #   tools  the lab tools container, started on demand by `docker compose run`
+#
+# Networks (chapter 11): only agentgateway can reach fx_agent and fx_rates_mcp.
+#   default     Ask Fern, the platform services and the lab tools; has internet access
+#   fx_net      internal (no internet): fx_agent, agentgateway, and the services fx_agent calls
+#               (registry, litellm, phoenix). Those three can technically reach fx_agent's port too.
+#   mcp_net     internal: fx_rates_mcp, agentgateway, registry and phoenix
+#   mcp_egress  fx_rates_mcp alone: its way out to the rates API; nothing else is on it
 name: mesh
+
+networks:
+  default: {}
+  fx_net: {internal: true}
+  mcp_net: {internal: true}
+  mcp_egress: {}
 
 x-mesh: &mesh
   image: fernhollow/mesh:1.0
@@ -19,6 +32,7 @@ x-mesh: &mesh
     LITELLM_BASE: http://litellm:4000
     MODEL_ALIAS: ${MODEL_ALIAS:-mesh-local}
     SSL_CERT_FILE: /certs/ca-bundle.pem   # public CAs + the lab CA that signed the gateway's certificate
+    LITELLM_LOCAL_MODEL_COST_MAP: "True"  # no download at start-up: fx_agent's network has no internet
 
 services:
   postgres:
@@ -51,6 +65,7 @@ services:
       LITELLM_TELEMETRY: "False"
     volumes: [../litellm/config.yaml:/app/config.yaml:ro]
     ports: ["127.0.0.1:${LITELLM_PORT:-4000}:4000"]
+    networks: [default, fx_net]          # fx_agent's model calls
     mem_limit: 1536m
     depends_on: {postgres: {condition: service_healthy}}
 
@@ -61,6 +76,7 @@ services:
     environment: {PHOENIX_WORKING_DIR: /data, PHOENIX_ENABLE_AUTH: "false"}   # local lab only, port on 127.0.0.1
     volumes: [phoenix:/data]
     ports: ["127.0.0.1:${PHOENIX_PORT:-6006}:6006"]
+    networks: [default, fx_net, mcp_net]  # spans from fx_agent and fx_rates_mcp
     mem_limit: 1g
 
   agentgateway:
@@ -73,6 +89,7 @@ services:
       - "127.0.0.1:${AGW_ADMIN_PORT:-15000}:15000"     # the admin UI can edit the config: never publish it wider
       - "127.0.0.1:${AGW_A2A_PORT:-3001}:3001"
       - "127.0.0.1:${AGW_MCP_PORT:-3002}:3002"
+    networks: [default, fx_net, mcp_net]  # the one way in to fx_agent and fx_rates_mcp
     mem_limit: 256m
 
   registry:
@@ -82,6 +99,7 @@ services:
     environment: {REGISTRY_FILE: /data/registry.json, REGISTRY_TTL_S: "${REGISTRY_TTL_S:-30}", REGISTRY_ALLOWED_HOSTS: agentgateway}
     volumes: [registry:/data]
     ports: ["127.0.0.1:${REGISTRY_PORT:-8070}:8070"]
+    networks: [default, fx_net, mcp_net]  # every service registers and sends heartbeats
     mem_limit: 192m
     healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8070), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
 
@@ -110,7 +128,9 @@ services:
       PUBLIC_URL: https://agentgateway:3002/mcp
       FX_POISON: ${FX_POISON:-false}                  # chapter 12 only
     volumes: ["./secrets/trust:/certs:ro"]
-    networks: {default: {aliases: [fx-rates-mcp]}}   # agentgateway's DNS refuses '_' in host names
+    networks:                                        # agentgateway's DNS refuses '_' in host names: an alias
+      mcp_net: {aliases: [fx-rates-mcp]}             # reached only through agentgateway
+      mcp_egress: {}                                 # out to api.frankfurter.dev
     mem_limit: 256m
     healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
     depends_on: [registry]
@@ -126,7 +146,8 @@ services:
       PUBLIC_URL: https://agentgateway:3001
       MCP_SERVER_NAME: fx_rates_mcp
     volumes: ["./secrets/trust:/certs:ro", "./secrets/id/fx_agent:/run/mesh/id:ro"]   # only its own token
-    networks: {default: {aliases: [fx-agent]}}
+    networks:
+      fx_net: {aliases: [fx-agent]}                  # internal: only the gateway (and fx_agent's own services)
     mem_limit: 768m
     healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
     depends_on: [registry, fx_rates_mcp, agentgateway, litellm]

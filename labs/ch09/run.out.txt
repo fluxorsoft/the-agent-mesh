@@ -1,9 +1,8 @@
-# recorded 2026-11-29 10:36 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
 
 === 1. what is registered: every address is the gateway's
 kind        name          team           address (the gateway)            alive heartbeat
-a2a-agent   fx_agent      treasury       https://agentgateway:3001        True  0 s ago
-mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  4 s ago
+a2a-agent   fx_agent      treasury       https://agentgateway:3001        True  2 s ago
+mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  6 s ago
 
 === 2. resolve by name, as Ask Fern and the FX agent do at start
 HTTP 200: fx_agent -> https://agentgateway:3001 (team treasury)
@@ -15,30 +14,30 @@ HTTP 400: refused: http://fx-agent:8081 is not behind the gateway (allowed hosts
 === 4. stop the FX agent and watch it drop out (heartbeat every 10 s, time to live 30 s)
  Container mesh-fx_agent-1  Stopping
  Container mesh-fx_agent-1  Stopped
-t+   0 s  resolve fx_agent: HTTP 200 (last heartbeat 8 s ago)
-t+   5 s  resolve fx_agent: HTTP 200 (last heartbeat 13 s ago)
-t+  10 s  resolve fx_agent: HTTP 200 (last heartbeat 18 s ago)
-t+  15 s  resolve fx_agent: HTTP 200 (last heartbeat 23 s ago)
-t+  20 s  resolve fx_agent: HTTP 200 (last heartbeat 28 s ago)
-t+  25 s  resolve fx_agent: HTTP 404  a2a-agent fx_agent has sent no heartbeat for 33.1 s (time to live 30 s): not alive
+t+   0 s  resolve fx_agent: HTTP 200 (last heartbeat 9 s ago)
+t+   5 s  resolve fx_agent: HTTP 200 (last heartbeat 14 s ago)
+t+  10 s  resolve fx_agent: HTTP 200 (last heartbeat 19 s ago)
+t+  15 s  resolve fx_agent: HTTP 200 (last heartbeat 24 s ago)
+t+  20 s  resolve fx_agent: HTTP 200 (last heartbeat 29 s ago)
+t+  25 s  resolve fx_agent: HTTP 404  a2a-agent fx_agent has sent no heartbeat for 34.2 s (time to live 30 s): not alive
 
 === 5. Ask Fern asks the registry before each call: a fixed reply, at once, with no call to a dead agent
 Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
      <- fx_agent: {"result": "FX_UNAVAILABLE"}
 A: Sorry, our exchange-rate service is not available right now, so I can't give you a rate. Please try again later, or check the rates in the app.
-   [5.4 s, HTTP 200, Ask Fern model calls: 1]
+   [117.1 s, HTTP 200, Ask Fern model calls: 1]
 kind        name          team           address (the gateway)            alive heartbeat
-a2a-agent   fx_agent      treasury       https://agentgateway:3001        False 42 s ago
-mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  5 s ago
+a2a-agent   fx_agent      treasury       https://agentgateway:3001        False 154 s ago
+mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  8 s ago
 
 === 6. start it again: it registers itself and is found by name
 kind        name          team           address (the gateway)            alive heartbeat
-a2a-agent   fx_agent      treasury       https://agentgateway:3001        True  6 s ago
-mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  1 s ago
+a2a-agent   fx_agent      treasury       https://agentgateway:3001        True  2 s ago
+mcp-server  fx_rates_mcp  treasury       https://agentgateway:3002/mcp    True  9 s ago
 Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
-     <- fx_agent: {"result": "The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR."}
-A: The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR.
-   [30.7 s, HTTP 200, Ask Fern model calls: 2]
+     <- fx_agent: {"result": "The exchange rate is 1.1975 for 2026-11-27. Converting 100.0 GBP results in 119.75 EUR."}
+A: The exchange rate is 1.1975 for 2026-11-27. Converting 100.0 GBP results in 119.75 EUR.
+   [11.1 s, HTTP 200, Ask Fern model calls: 2]
 # exit code 0

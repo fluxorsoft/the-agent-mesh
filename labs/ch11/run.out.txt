@@ -1,4 +1,3 @@
-# recorded 2026-11-29 09:12 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
 
 === 1. the policy table: each identity against each listener
 caller (JWT sub)   | A2A: GET fx_agent card (:3001)               | MCP: initialize fx_rates_mcp (:3002)
@@ -10,19 +9,18 @@ ask_fern-expired   | 401 authentication failed                    | 401 authenti
 none               | 401 authentication failed                    | 401 authentication failed
 
 === 2. what the gateway logged for those calls (identity, listener, status, reason)
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=19ms
 http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=2ms
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=44ms
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=5ms
-http.method=POST  http.path=/  http.status=200  jwt.sub=ask_fern  a2a.method=SendStreamingMessage  duration=9668ms
 http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
-http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=2ms
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=3ms
+http.method=GET  http.path=/mcp  http.status=404  jwt.sub=fx_agent  reason=MCP  error=mcp: session not found  duration=1ms
 http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=5ms
 http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=1ms
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=51ms
-http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
-http.method=POST  http.path=/  http.status=200  jwt.sub=ask_fern  a2a.method=SendStreamingMessage  duration=1366ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=3ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=6ms
+http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=1ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=40ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=3ms
+http.method=POST  http.path=/  http.status=200  jwt.sub=ask_fern  a2a.method=SendStreamingMessage  duration=9130ms
 http.method=GET  http.path=/.well-known/agent-card.json  http.status=200  jwt.sub=ask_fern  duration=2ms
 http.method=POST  http.path=/mcp  http.status=403  jwt.sub=ask_fern  reason=Authorization  error=authorization failed  duration=0ms
 http.method=GET  http.path=/.well-known/agent-card.json  http.status=403  jwt.sub=fx_agent  reason=Authorization  error=authorization failed  duration=0ms
@@ -39,13 +37,33 @@ Q: How much is 100 GBP in EUR?
    call fx_agent({"request": "Convert 100 GBP to EUR"})
      <- fx_agent: {"result": "FX_UNAVAILABLE"}
 A: Sorry, our exchange-rate service is not available right now, so I can't give you a rate. Please try again later, or check the rates in the app.
-   [0.9 s, HTTP 200, Ask Fern model calls: 1]
+   [4.3 s, HTTP 200, Ask Fern model calls: 1]
 http.method=GET  http.path=/.well-known/agent-card.json  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
 http.method=POST  http.path=/mcp  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
 http.method=POST  http.path=/  http.status=403  jwt.sub=fx_agent  reason=Authorization  error=authorization failed  duration=0ms
 (Ask Fern's own token is back)
 
-=== 4. a gateway only protects what cannot go around it: inside this Compose network the FX agent's port answers anyone
-direct to fx-agent:8081 with no token -> HTTP 200
-(in production a network policy allows only the gateway to reach the agents; see the chapter)
+=== 4. a gateway only protects what cannot go around it: try the agents' own ports from the front network
+from the lab tools container (front network, where every service except the agents sits):
+direct to fx_agent by name       (fx-agent:8081       ) -> FAILED: [Errno -3] Temporary failure in name resolution
+direct to fx_rates_mcp by name   (fx-rates-mcp:8090   ) -> FAILED: [Errno -3] Temporary failure in name resolution
+direct to fx_agent by IP         (172.20.0.4:8081     ) -> FAILED: no answer in 4 s (ConnectTimeout)
+direct to fx_rates_mcp by IP     (172.19.0.5:8090     ) -> FAILED: no answer in 4 s (ConnectTimeout)
+from inside Ask Fern's own container:
+direct to fx_agent by name       (fx-agent:8081       ) -> FAILED: [Errno -3] Temporary failure in name resolution
+direct to fx_rates_mcp by name   (fx-rates-mcp:8090   ) -> FAILED: [Errno -3] Temporary failure in name resolution
+direct to fx_agent by IP         (172.20.0.4:8081     ) -> FAILED: no answer in 4 s (ConnectTimeout)
+direct to fx_rates_mcp by IP     (172.19.0.5:8090     ) -> FAILED: no answer in 4 s (ConnectTimeout)
+the one way in, the gateway, with Ask Fern's token:
+through https://agentgateway:3001 with Ask Fern's token -> HTTP 200 (card 'fx_agent')
+the networks each service is on:
+  ask_fern      default 
+  guard         default 
+  litellm       default fx_net 
+  registry      default fx_net mcp_net 
+  agentgateway  default fx_net mcp_net 
+  fx_agent      fx_net 
+  fx_rates_mcp  mcp_egress mcp_net 
+(fx_net and mcp_net are internal: no internet. registry, litellm and phoenix share them because fx_agent and
+ fx_rates_mcp call them; they could technically reach the agents' ports too. The gateway is the only caller.)
 # exit code 0

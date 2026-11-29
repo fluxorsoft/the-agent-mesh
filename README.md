@@ -174,7 +174,7 @@ bash labs/ch08/run.sh 2>&1 | tee my-ch08.txt
 | 8 Ask Fern, the orchestrator | `labs/ch08` | the local tool, the FX agent over A2A, and the fixed reply when the FX agent is down |
 | 9 The registry | `labs/ch09` | find by name, the gateway's address only, a dead agent drops out after its heartbeats stop |
 | 10 Identity | `labs/ch10` | inside a token, an expired token, each agent sees only its own, a refresh with no restart |
-| 11 The agent gateway | `labs/ch11` | the policy table (200, 403, 401), the gateway's log, the wrong identity, what goes around a gateway |
+| 11 The agent gateway | `labs/ch11` | the policy table (200, 403, 401), the gateway's log, the wrong identity, a direct call around the gateway that fails |
 | 12 Safety and security | `labs/ch12` | the threats with the guardrails off: injection, personal data, a payment, a link, a poisoned tool result |
 | 13 Red-teaming | `labs/ch13` | the red-team set through each guardrail and end to end through Ask Fern |
 | 14 Your own guardrail | `labs/ch14` | the UK sort code and account recogniser, failing closed |
@@ -359,8 +359,16 @@ cloud/            the managed path on Google Cloud (coming)
   tokens, the LiteLLM keys and your Gemini key; both are in `.gitignore`.
 - The tokens are a **lab** identity scheme (one RSA key, 8-hour JWTs, made by `scripts/make_tokens.py`). In
   production your platform issues identities.
-- Inside the Compose network any container can reach the FX agent's own port, going around the gateway (chapter 11
-  shows it). In production, a network policy lets only the gateway reach the agents.
+- **Only the gateway can reach the agents.** The Compose file puts `fx_agent` on an internal network (`fx_net`) and
+  `fx_rates_mcp` on another (`mcp_net`); Ask Fern, the guard and the lab tools are not on either, so a direct call
+  from them to `fx-agent:8081` or `fx-rates-mcp:8090` fails, by name and by IP address (chapter 11 shows it). Both
+  networks are internal (no internet); `fx_rates_mcp` reaches the rates API through a small network of its own
+  (`mcp_egress`) that nothing else joins.
+- **What can still technically reach them:** besides `agentgateway`, the services the agents themselves call share
+  their networks: `registry` and `phoenix` (on `fx_net` and `mcp_net`) and `litellm` (on `fx_net`). They never call
+  the agents, but nothing at the network level stops them. In production, a network policy (Kubernetes) or a
+  firewall rule (VMs) narrows this to the gateway alone. On the managed path (`cloud/`) the agents and the MCP
+  server are reached only through Google's front ends, which check IAM on every call.
 
 ## Licence
 
