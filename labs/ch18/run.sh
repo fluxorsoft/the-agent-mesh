@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Chapter 18, what an agent team costs: tokens per model call per question, thinking tokens, the free tier's limit.
 # Run from the repo root: bash labs/ch18/run.sh 2>&1 | tee labs/ch18/run.out.txt
+# Recordings: run.out.txt (morning, steps 1 to 4, before step 5 existed); run-evening.out.txt (the same day at 22:15
+# UTC, steps 1 to 5, after the free tier's daily quota for the first model was spent). The billing budget alert is
+# labs/ch18/budget_alert.sh (gcloud, on your laptop), recorded in budget-alert.out.txt.
 set -euo pipefail
 . "$(dirname "$0")/../../scripts/lib.sh"
 cd "$REPO"
@@ -21,3 +24,6 @@ tools_w python scripts/burst.py --alias mesh-free-only --key ask_fern --n 24
 
 say "4. the budgets on the keys (LiteLLM refuses a key's calls once its max budget is spent)"
 tools python scripts/litellm_keys.py
+
+say "5. a key with a tiny budget (USD 0.0001), spent: LiteLLM refuses the key's next call"
+tools python scripts/budget_demo.py --budget 0.0001 --alias mesh-free-2   # the free model with quota left when recorded

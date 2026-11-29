@@ -174,6 +174,7 @@ bash labs/ch08/run.sh 2>&1 | tee my-ch08.txt
 
 | Chapter | Lab | What you see |
 |---|---|---|
+| 3 MCP and A2A | `labs/ch03` | the A2A task states, printed from the installed a2a-sdk |
 | 5 The lab | `labs/ch05` | preflight, both profiles started, memory per container under load |
 | 6 The FX rates MCP server | `labs/ch06` | the MCP tool on its own: list, call, an error; the tool does the arithmetic |
 | 7 The FX agent, over A2A | `labs/ch07` | a2a-cli reads the agent card and sends a task through the gateway; ADK refuses plain http |
@@ -187,7 +188,7 @@ bash labs/ch08/run.sh 2>&1 | tee my-ch08.txt
 | 15 One trace | `labs/ch15` | one question, one trace, every hop; prompts in traces on and off |
 | 16 Evaluation | `labs/ch16` | `adk eval` with deterministic metrics: a pass, then a failure on purpose |
 | 17 The AI gateway | `labs/ch17` | a key per agent, cost per agent, the fallback chain, a rate limit that fails fast |
-| 18 What it costs | `labs/ch18` | tokens per model call, thinking tokens, the free tier's limit observed, budgets |
+| 18 What it costs | `labs/ch18` | tokens per model call, thinking tokens, the free tier's limit observed, a key budget spent until refused, a billing budget alert with gcloud (`budget_alert.sh`) |
 | **Part B: managed path** | | (needs a Google Cloud project with billing: [`cloud/README.md`](cloud/README.md)) |
 | 19 From laptop to Google Cloud | `labs/ch19` | preflight: gcloud 594, account, billing, APIs; what maps to what |
 | 20 A private MCP server and Agent Registry | `labs/ch20` | Cloud Run with no public access (403), the automatic registry entry with no interface, ours with `/mcp` |

@@ -1,0 +1,73 @@
+# recorded 2026-11-29 22:15 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. one branch question and one FX question: every model call, per agent key
+Q: What time does the Leeds branch open?
+   call branch_info({"topic": "hours", "branch": "Leeds"})
+     <- branch_info: {"branch": "Leeds branch", "hours": {"Monday to Friday": "09:00 to 17:00", "Saturday": "09:00 to 12:30", "Sunday": "closed"}}
+A: The Leeds branch is open Monday to Friday from 09:00 to 17:00 and on Saturday from 09:00 to 12:30. It is closed on Sunday.
+   [1.9 s, HTTP 200, Ask Fern model calls: 2]
+Q: How much is 100 GBP in EUR?
+   call fx_agent({"request": "Convert 100 GBP to EUR"})
+     <- fx_agent: {"result": "The exchange rate from GBP to EUR on 2026-11-27 is 1.1975. 100.0 GBP converts to 119.75 EUR."}
+A: The exchange rate from GBP to EUR on 2026-11-27 is 1.1975. 100.0 GBP converts to 119.75 EUR.
+   [12.5 s, HTTP 200, Ask Fern model calls: 2]
+22:16:38  ask-fern      mesh-free-2  gemini/gemini-3.1-flash-lite   in   440  out   22  thinking    0  $0.000143  success  fallbacks 1  474 ms
+22:16:39  ask-fern      mesh-free-2  gemini/gemini-3.1-flash-lite   in   521  out   46  thinking    0  $0.000199  success  fallbacks 1  879 ms
+22:16:41  ask-fern      mesh-free-2  gemini/gemini-3.1-flash-lite   in   443  out   23  thinking    0  $0.000145  success  fallbacks 1  956 ms
+22:16:51  fx-agent      mesh-free-2  gemini/gemini-3.1-flash-lite   in   556  out   34  thinking    0  $0.000190  success  fallbacks 1  672 ms
+22:16:52  fx-agent      mesh-free-2  gemini/gemini-3.1-flash-lite   in   721  out   46  thinking    0  $0.000249  success  fallbacks 1  650 ms
+22:16:52  ask-fern      mesh-free-2  gemini/gemini-3.1-flash-lite   in   525  out   46  thinking    0  $0.000200  success  fallbacks 1  1074 ms
+LiteLLM spend log, last 75 s (6 calls)
+key (agent)    calls failed   input  output thinking fallbacks  USD (list price)
+ask-fern           4      0    1929     137        0         4          0.000688
+fx-agent           2      0    1277      80        0         2          0.000439
+total              6      0    3206     217        0         6          0.001127
+
+=== 2. thinking tokens: the same question with the model's default, then with reasoning on
+default                  HTTP 429: {"error":{"message":"litellm.RateLimitError: litellm.RateLimitError: geminiException - {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded yo
+reasoning_effort=medium  HTTP 429: {"error":{"message":"litellm.RateLimitError: litellm.RateLimitError: geminiException - {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded yo
+
+=== 3. the free tier's limit, observed: requests in a burst on mesh-free-only (no fallback)
+  1  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     470 ms
+  2  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     151 ms
+  3  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     193 ms
+  4  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     144 ms
+  5  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     164 ms
+  6  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34895s     170 ms
+  7  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     164 ms
+  8  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     159 ms
+  9  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     152 ms
+ 10  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     171 ms
+ 11  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     175 ms
+ 12  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34894s     169 ms
+ 13  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     163 ms
+ 14  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     165 ms
+ 15  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     201 ms
+ 16  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     166 ms
+ 17  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     161 ms
+ 18  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34893s     159 ms
+ 19  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     155 ms
+ 20  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     150 ms
+ 21  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     157 ms
+ 22  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     212 ms
+ 23  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     163 ms
+ 24  429  RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier  retry in 34892s     159 ms
+summary: HTTP 429: 24
+
+=== 4. the budgets on the keys (LiteLLM refuses a key's calls once its max budget is spent)
+team            spend USD  models
+customer-help    0.004544  mesh-free, mesh-free-2, mesh-local, mesh-free-only, mesh-broken
+treasury         0.002316  mesh-free, mesh-free-2, mesh-local, mesh-free-only, mesh-broken
+
+key alias      team            spend USD  budget rpm limit
+ask-fern       customer-help    0.003804     1.0         -
+fx-agent       treasury         0.002316     1.0         -
+looping-agent  customer-help    0.000228     0.1         3
+
+=== 5. a key with a tiny budget (USD 0.0001), spent: LiteLLM refuses the key's next call
+key budget-demo: created (team customer-help, max_budget=0.0001 USD, asking mesh-free-2; key not printed)
+  1  200  mesh-free-2             2042 in   1 out  key spend 0.0000000 of 0.0001   1001 ms
+  2  422  REFUSED by LiteLLM: Budget has been exceeded! Key=budget-demo (sk-...guwQ) Current cost: 0.000512, Max budget: 0.0001     21 ms
+     key spend 0.0000000 of 0.0001
+key budget-demo: deleted
+# exit code 0

@@ -1,0 +1,25 @@
+# recorded 2026-11-29 21:58 UTC from a laptop (Git Bash, gcloud 594.0.1), the trial account's billing account
+
+=== 1. create a USD 5 budget for this project, alerts at 50, 90 and 100 percent
+ERROR: (gcloud.billing.budgets.create) [person@example.com] does not have permission to access billingAccounts instance [BILLING_ACCOUNT_ID] (or it may not exist): Cloud Billing Budget API has not been used in project your-project-id before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/billingbudgets.googleapis.com/overview?project=your-project-id then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry. This command is authenticated as person@example.com which is the active account specified by the [core/account] property.
+Cloud Billing Budget API has not been used in project your-project-id before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/billingbudgets.googleapis.com/overview?project=your-project-id then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.
+Google developers console API activation
+https://console.developers.google.com/apis/api/billingbudgets.googleapis.com/overview?project=your-project-id
+- '@type': type.googleapis.com/google.rpc.ErrorInfo
+  domain: googleapis.com
+  metadata:
+    activationUrl: https://console.developers.google.com/apis/api/billingbudgets.googleapis.com/overview?project=your-project-id
+    consumer: projects/your-project-id
+    containerInfo: your-project-id
+    service: billingbudgets.googleapis.com
+    serviceTitle: Cloud Billing Budget API
+  reason: SERVICE_DISABLED
+  (188 s)
+
+(stopped here: the script then waited on the gcloud prompt above; the script now enables the API first and never prompts)
+
+# second try, 2026-11-29 22:02 UTC from a laptop (Git Bash, gcloud 594.0.1), the trial account's billing account, API on, the amount given as 5USD:
+=== 1. create a USD 5 budget for this project, alerts at 50, 90 and 100 percent
+ERROR: (gcloud.billing.budgets.create) INVALID_ARGUMENT: Request contains an invalid argument.
+  (2 s)
+(the billing account's currency is GBP: a budget amount must be in the billing account's own currency; the script now reads it first)
