@@ -5,4 +5,5 @@ service: iap.googleapis.com
 failOpen: false
 timeout: 1s
 metadata:
+  iapPolicyVersion: "V2"        # required now; with V2, egress is allowed by IAM policies on the gateway's project
   iamEnforcementMode: DRY_RUN
