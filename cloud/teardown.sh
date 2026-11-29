@@ -14,8 +14,9 @@ for a in ask_fern fx_agent; do [ -f "$STATE/$a.json" ] && { "$PY" cloud/deploy.p
 wait
 
 say "2. the gateway's policies, then its extensions, then the gateway"
-q beta network-security authz-policies delete "$MA_POLICY" --location "$REGION" &
-q beta network-security authz-policies delete "$IAP_POLICY" --location "$REGION" &
+for p in "$MA_POLICY" "$IAP_POLICY"; do   # retried: one delete can fail while the other is still running
+  ( for _ in 1 2 3 4; do q beta network-security authz-policies delete "$p" --location "$REGION" && break; sleep 30; done ) &
+done
 wait; echo "  policies deleted ($(( $(now) - T0 )) s)"
 q beta service-extensions authz-extensions delete "$MA_EXTENSION" --location "$REGION" &
 q beta service-extensions authz-extensions delete "$IAP_EXTENSION" --location "$REGION" &
@@ -24,6 +25,10 @@ q beta network-services agent-gateways delete "$GATEWAY_NAME" --location "$REGIO
 
 say "3. Model Armor template, the registry entry, Cloud Run"
 q model-armor templates delete "$MA_TEMPLATE" --location "$REGION" && echo "  template deleted"
+curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H "x-goog-user-project: $PROJECT_ID" \
+  "https://dlp.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/inspectTemplates/fern-uk-bank-details" \
+  | grep -q 200 && echo "  inspect template deleted (chapter 22's UK step)"
 q agent-registry services delete "$MCP_SERVICE" --location "$REGION" && echo "  registry entry deleted"
 q run services delete "$MCP_SERVICE" --region "$REGION" && echo "  Cloud Run service deleted"
 
@@ -66,7 +71,8 @@ cnt "Agent Registry services" "gcloud agent-registry services list --location $R
 cnt "Agent Registry MCP servers" "gcloud agent-registry mcp-servers list --location $REGION --format='value(name)'"
 cnt "Agent Registry agents (ours)" "gcloud agent-registry agents list --location $REGION --format='value(displayName)' | grep -E '^(fx_agent|ask_fern)$'"
 cnt "Cloud Run services" "gcloud run services list --region $REGION --format='value(metadata.name)'"
-cnt "Artifact Registry repos" "gcloud artifacts repositories list --location $REGION --format='value(name)'"
+cnt "Artifact Registry repos (ours)" "gcloud artifacts repositories list --location $REGION --format='value(name)' | grep -x cloud-run-source-deploy"
+cnt "DLP inspect templates (ours)" "curl -s -H 'x-goog-user-project: $PROJECT_ID' -H \"Authorization: Bearer \$(gcloud auth print-access-token)\" https://dlp.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/inspectTemplates | grep -o 'inspectTemplates/fern-uk-bank-details'"
 cnt "IAM bindings to agent identities" "gcloud projects get-iam-policy $PROJECT_ID --format=json | grep -c 'reasoningEngines/'| grep -v '^0$'"
 echo "  (the platform's own project-wide grant to every agent in the project, roles/aiplatform.agentDefaultAccess on"
 echo "   a principalSet, is left as the platform made it: it gives nothing while no agent exists)"

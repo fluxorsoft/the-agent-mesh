@@ -1,5 +1,6 @@
 line-length = 150   # the code wraps at about 120; a few tables and HTML lines are longer
 target-version = "py311"
+extend-exclude = [".venv-ci", ".venv-cloud"]
 [lint]
 select = ["E", "F", "W", "I"]
 ignore = ["E402"]

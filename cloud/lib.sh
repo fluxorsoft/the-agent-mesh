@@ -18,7 +18,7 @@ project_number() { gcloud projects describe "$PROJECT_ID" --format='value(projec
 # print a command's output with the project id and number replaced, for recorded runs
 PN_CACHE="$STATE/.pn"; [ -s "$PN_CACHE" ] || project_number > "$PN_CACHE" 2>/dev/null || true
 mask() { sed -e "s/$PROJECT_ID/your-project-id/g" -e "s/$(cat "$PN_CACHE" 2>/dev/null || echo NOPN)/PROJECT_NUMBER/g" \
-  -e 's/org-[0-9]\{6,\}/org-ORG_ID/g' -e 's/reasoningEngines\/[0-9]\{6,\}/reasoningEngines\/ENGINE_ID/g' \
+  -e 's/org-[0-9]\{6,\}/org-ORG_ID/g' -e 's#operations/[0-9]\{12,\}#operations/OPERATION_ID#g' -e 's/reasoningEngines\/[0-9]\{6,\}/reasoningEngines\/ENGINE_ID/g' \
   -e 's/[A-Za-z0-9._%+-]*@gmail\.com/person@example.com/g' -e 's/-[a-z0-9]\{10\}-ew\.a\.run\.app/-HASH-ew.a.run.app/g' \
   -e 's/\.\{4,\}/.../g'; }
 principal() { "$PY" -c "import json,sys; i=json.load(open('$STATE/$1.json'))['identity']; print(i if i.startswith('principal://') else 'principal://'+i)"; }

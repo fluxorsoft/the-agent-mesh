@@ -23,10 +23,13 @@ code `00-00-00`, accounts `00012345` and `00098765`, and `example.com` addresses
 
 ![The open-source path: the same agents on any laptop or VM](docs/diagrams/arch-oss.png)
 
-This repository is the **open-source path** (`local/`): everything runs in one Docker Compose file. The **managed
-path** on Google Cloud (Agent Registry, Agent Runtime, Agent Gateway, Model Armor) comes later in `cloud/`;
-[`docs/diagrams/arch-managed.png`](docs/diagrams/arch-managed.png) shows it on the same grid. Both diagrams have
-their draw.io sources next to them.
+The repository has two paths. **Part A, the open-source path** (`local/`, chapters 5 to 18): everything runs in one
+Docker Compose file, on a laptop or any VM. **Part B, the managed path** (`cloud/`, chapters 19 to 23): the same
+agents on Google Cloud's Agent Runtime, Agent Registry, Agent Gateway and Model Armor; see
+[`cloud/README.md`](cloud/README.md) for its steps, costs and teardown.
+[`docs/diagrams/arch-managed.png`](docs/diagrams/arch-managed.png) shows it on the same grid. Then CI/CD (chapter 25),
+day two with a runbook (chapter 26, [`docs/runbook.md`](docs/runbook.md)) and both paths end to end (chapter 27).
+Both diagrams have their draw.io sources next to them.
 
 ## What you need
 
@@ -128,6 +131,9 @@ bash scripts/up.sh                   # full profile (the default)
 bash scripts/up.sh --small           # or the small profile, for an 8 GB laptop
 ```
 
+(`bash scripts/up.sh --ci` is the small profile for a CI runner: a slim guard image without LLM Guard, no Ollama,
+and a stand-in model; chapter 25.)
+
 The first run takes about 15 minutes on a home connection (311 seconds on a cloud VM with fast downloads): it
 pulls the images, builds two (21 GB of images in all), downloads the 2 GB Ollama model, makes the secrets (random passwords, a signing key, a token per agent, a TLS certificate for the
 gateway) and one LiteLLM key per agent. Later runs take under a minute. `up.sh` is safe to run again; it switches
@@ -182,6 +188,15 @@ bash labs/ch08/run.sh 2>&1 | tee my-ch08.txt
 | 16 Evaluation | `labs/ch16` | `adk eval` with deterministic metrics: a pass, then a failure on purpose |
 | 17 The AI gateway | `labs/ch17` | a key per agent, cost per agent, the fallback chain, a rate limit that fails fast |
 | 18 What it costs | `labs/ch18` | tokens per model call, thinking tokens, the free tier's limit observed, budgets |
+| **Part B: managed path** | | (needs a Google Cloud project with billing: [`cloud/README.md`](cloud/README.md)) |
+| 19 From laptop to Google Cloud | `labs/ch19` | preflight: gcloud 594, account, billing, APIs; what maps to what |
+| 20 A private MCP server and Agent Registry | `labs/ch20` | Cloud Run with no public access (403), the automatic registry entry with no interface, ours with `/mcp` |
+| 21 Agents on Agent Runtime | `labs/ch21` | build from source, small limits, an identity per agent, least-privilege grants, grants spreading |
+| 22 Agent Gateway and Model Armor | `labs/ch22` | the egress gateway, IAP in audit mode, the red-team set with real responses, a block on an MCP response |
+| 23 Traces and evaluation in the cloud | `labs/ch23` | one trace across the A2A hop from Cloud Trace; the evals against the deployed agents |
+| 25 CI/CD for agents | `labs/ch25` | the pull-request checks run locally; the GitHub runs (checks, a gated keyless deploy) recorded |
+| 26 Running it day two | `labs/ch26` | a failing model, a quiet agent, a failing guardrail on both paths; an upgrade rolled back |
+| 27 End to end on both paths | `labs/ch27` | the red-team set and the normal questions against both finished meshes, one table each |
 
 Chapters 12, 16 and 17 stop and restart containers on purpose; each puts things back when it finishes. Chapter 13
 adds Model Armor when you set it up (below). Model answers vary from run to run: your words will differ from the
@@ -331,6 +346,10 @@ with `docker image rm`.
 | OpenTelemetry | SDK 1.45.2, instrumentation 0.66b2 | |
 | Python | 3.13 (agents), 3.12 (guard) | |
 | a2a-cli | 0.5.0 | chapter 7 |
+| google-cloud-aiplatform (deploy client, managed path) | 2.10.0 | `agentplatform.Client(...).runtimes` |
+| gcloud (managed path) | 594 or later | agent-registry, agent-gateways, `--functional-type` |
+| Gemini on Vertex AI (managed path) | gemini-3.8-flash, global endpoint | |
+| ruff / pytest (CI) | 0.17.6 / 9.0.1 | |
 | Docker / Compose | 29.x / 2.40 (2.20 or later) | buildx recommended |
 
 ## Layout
@@ -350,7 +369,11 @@ redteam/          the red-team prompts (fake data) and the runner
 scripts/          preflight, up, down, ask, make_tokens and the lab helpers
 labs/chNN/        one run.sh per chapter and its recorded output
 docs/diagrams/    the two architectures (PNG and draw.io)
-cloud/            the managed path on Google Cloud (coming)
+cloud/            the managed path on Google Cloud: scripts, deploy client, runtime entry, policies (cloud/README.md)
+ci/               the red-team gate and its baseline (chapter 25)
+tests/            unit tests run by the pull-request checks
+.github/workflows pr-checks.yml and the gated deploy.yml (chapter 25)
+docs/runbook.md   the day-two runbook (chapter 26)
 ```
 
 ## Security notes

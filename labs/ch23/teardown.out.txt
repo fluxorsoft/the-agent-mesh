@@ -1,0 +1,63 @@
+
+=== 1. the agents (Agent Runtime engines; their Agent Registry entries go with them)
+ask_fern deleted in 4 s
+fx_agent deleted in 4 s
+
+=== 2. the gateway's policies, then its extensions, then the gateway
+  policies deleted (160 s)
+  extensions deleted
+  gateway deleted (476 s)
+
+=== 3. Model Armor template, the registry entry, Cloud Run
+  template deleted
+  registry entry deleted
+  Cloud Run service deleted
+
+=== 4. the grants this run made
+  run.builder removed
+  Model Armor roles removed
+  removed roles/agentregistry.viewer from a deleted agent's identity
+  removed roles/agentregistry.viewer from a deleted agent's identity
+  removed roles/agentregistry.viewer from a deleted agent's identity
+
+=== 5. the build leftovers this run created
+
+=== 6. what is left in europe-west1 (every line should say 0)
+  Agent Runtime engines              0
+  agent gateways                     0
+  authz policies                     1
+  authz extensions                   0
+  Model Armor templates              0
+  Agent Registry services            0
+  Agent Registry MCP servers         0
+  Agent Registry agents (ours)       0
+  Cloud Run services                 0
+  Artifact Registry repos            1
+  IAM bindings to agent identities   0
+  (the platform's own project-wide grant to every agent in the project, roles/aiplatform.agentDefaultAccess on
+   a principalSet, is left as the platform made it: it gives nothing while no agent exists)
+teardown done in 534 s
+# exit code 0
+
+# Left by that run, deleted by hand at 20:28 UTC: the authz policy fern-model-armor-policy (its delete failed while
+# the other was running; teardown.sh now retries), the Artifact Registry repo and source bucket (a re-run of 20_mcp.sh
+# had recorded them as already there; it now notes that on the first run only), and the DLP inspect template (the
+# delete lacked x-goog-user-project; fixed).
+# verification listing re-run at 20:31 UTC, after deleting by hand what the first teardown left (see below)
+
+=== 6. what is left in europe-west1 (every line should say 0)
+  Agent Runtime engines              0
+  agent gateways                     0
+  authz policies                     0
+  authz extensions                   0
+  Model Armor templates              0
+  Agent Registry services            0
+  Agent Registry MCP servers         0
+  Agent Registry agents (ours)       0
+  Cloud Run services                 0
+  Artifact Registry repos (ours)     0
+  DLP inspect templates (ours)       0
+  IAM bindings to agent identities   0
+  (the platform's own project-wide grant to every agent in the project, roles/aiplatform.agentDefaultAccess on
+   a principalSet, is left as the platform made it: it gives nothing while no agent exists)
+teardown done in 14 s

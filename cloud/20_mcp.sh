@@ -12,10 +12,11 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$B
   --condition=None --quiet >/dev/null 2>&1 && echo "  roles/run.builder -> the default compute service account"
 echo "run.builder" > "$STATE/granted-run-builder"
 # remember what existed before, so the teardown removes only what this run created
-gcloud artifacts repositories describe cloud-run-source-deploy --location "$REGION" >/dev/null 2>&1 \
-  && echo yes > "$STATE/ar-existed" || echo no > "$STATE/ar-existed"
-gcloud storage buckets describe "gs://run-sources-$PROJECT_ID-$REGION" >/dev/null 2>&1 \
-  && echo yes > "$STATE/bucket-existed" || echo no > "$STATE/bucket-existed"
+# (only on the first run: a re-run must not record what the first run created as "already there")
+[ -f "$STATE/ar-existed" ] || { gcloud artifacts repositories describe cloud-run-source-deploy --location "$REGION" >/dev/null 2>&1 \
+  && echo yes > "$STATE/ar-existed" || echo no > "$STATE/ar-existed"; }
+[ -f "$STATE/bucket-existed" ] || { gcloud storage buckets describe "gs://run-sources-$PROJECT_ID-$REGION" >/dev/null 2>&1 \
+  && echo yes > "$STATE/bucket-existed" || echo no > "$STATE/bucket-existed"; }
 
 say "2. deploy: no public access, functional type mcp-server, at most one instance"
 SRC=$(mktemp -d)

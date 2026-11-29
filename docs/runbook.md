@@ -62,8 +62,14 @@ is deleted; Ask Fern checks the registry before every call).
 
 ## 4. A guardrail starts failing
 
-**What you see:** harmless questions get "I can't help with that here". That is the design: the guardrails fail
-closed. A guardrail that fails open would let every attack through while looking healthy.
+**What you see:** open-source path: harmless questions get "I can't help with that here". Managed path: every
+question gets "Sorry, I'm having trouble answering right now" within a second (recorded: 0.5 s), because the gateway
+refuses the agent's model call. That is the design: the guardrails fail closed. A guardrail that fails open would let
+every attack through while looking healthy.
+
+**Do not confuse it with a retired model:** both show up in the runtime log as a failed model call with 404. A retired
+model says `Publisher model ... was not found`; a gateway that cannot reach its Model Armor template answers a bare
+`404 Not Found` (`{"error":{"code":404,"message":"Not Found"}}`) for every call, from every agent bound to it.
 
 **Confirm:** open-source path: `docker compose ... logs guard` (an engine error, an expired Model Armor token:
 `BLOCK HTTP_401`). Managed path: the Model Armor template still exists (`gcloud model-armor templates list
