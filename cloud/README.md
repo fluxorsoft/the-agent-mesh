@@ -162,7 +162,7 @@ Enterprise, use an environment with required reviewers and branch protection ins
 bash labs/ch26/run.sh cloud   # = cloud/26_day_two.sh, about 35 minutes
 ```
 
-An upgrade that does not resolve (google-genai 3.6.1 with google-adk 2.15.1), a retired model, an agent that goes
+An upgrade that does not resolve (google-genai 3.6.1 with google-cloud-aiplatform 2.10.0, which requires google-genai < 3), a retired model, an agent that goes
 quiet (and comes back with a new identity), a guardrail that fails (closed). The runbook is
 [`docs/runbook.md`](../docs/runbook.md).
 
@@ -223,7 +223,7 @@ lab VM for the open-source path and as the place the scripts ran). The billing e
 | Cloud Run, Cloud Build, Artifact Registry | three builds of the MCP server, a few hundred requests, images for 2 hours | under 0.01 |
 | Spot VM e2-standard-8 + 50 GB disk (London) | about 2.7 hours | about 0.40 |
 | GitHub Actions | about 20 minutes (a private repository's free allowance) | 0.00 |
-| **Total** | | **about 1.20 to 1.60** |
+| **Total** | | **about 1.20 (at most 1.30)** |
 
 Gemini 3.8 Flash costs $0.75 / $3.75 per million input / output tokens until 31 December 2026, then $1.50 / $7.50:
 double the first line after that date.

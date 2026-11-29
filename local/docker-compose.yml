@@ -2,7 +2,7 @@
 # Start it with scripts/up.sh (it makes the secrets first). Every port binds to 127.0.0.1 only.
 #
 # Profiles (COMPOSE_PROFILES in local/.env, set by `scripts/up.sh --full` or `--small`):
-#   full   everything, with Phoenix for traces and LLM Guard in the guard (about 5.4 GiB under load)
+#   full   everything, with Phoenix for traces and LLM Guard in the guard (measured 5.2 to 5.3 GiB under load)
 #   small  no Phoenix, guard runs Presidio + the URL check only (for an 8 GB laptop)
 #   tools  the lab tools container, started on demand by `docker compose run`
 #

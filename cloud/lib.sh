@@ -22,7 +22,8 @@ mask() { sed -e "s/$PROJECT_ID/your-project-id/g" -e "s/$(cat "$PN_CACHE" 2>/dev
   -e 's/[A-Za-z0-9._%+-]*@gmail\.com/person@example.com/g' -e 's/-[a-z0-9]\{10\}-ew\.a\.run\.app/-HASH-ew.a.run.app/g' \
   -e 's/\.\{4,\}/.../g'; }
 principal() { "$PY" -c "import json,sys; i=json.load(open('$STATE/$1.json'))['identity']; print(i if i.startswith('principal://') else 'principal://'+i)"; }
-# fill ${VARS} in a policy template from the environment (no envsubst needed)
-render() { "$PY" -c "import os,sys; print(os.path.expandvars(open(sys.argv[1]).read()), end='')" "$1"; }
+# fill ${VARS} in a policy template from the environment (no envsubst needed). string.Template, not
+# os.path.expandvars: on Windows expandvars leaves ${VAR} inside single quotes as it is.
+render() { "$PY" -c "import os,string,sys; print(string.Template(open(sys.argv[1]).read()).safe_substitute(os.environ), end='')" "$1"; }
 # remember a grant so teardown can remove exactly it: grant_note MEMBER ROLE
 grant_note() { echo "$1 $2" >> "$STATE/project-grants"; }

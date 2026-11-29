@@ -33,13 +33,13 @@ q agent-registry services delete "$MCP_SERVICE" --location "$REGION" && echo "  
 q run services delete "$MCP_SERVICE" --region "$REGION" && echo "  Cloud Run service deleted"
 
 say "4. the grants this run made"
-PN=$(cat "$PN_CACHE")
+PN=$(tr -d '' < "$PN_CACHE")
 if [ -f "$STATE/granted-run-builder" ]; then
   q projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" \
     --role=roles/run.builder --condition=None && rm -f "$STATE/granted-run-builder" && echo "  run.builder removed"
 fi
 if [ -f "$STATE/project-grants" ]; then
-  sort -u "$STATE/project-grants" | while read -r m r; do
+  tr -d '' < "$STATE/project-grants" | sort -u | while read -r m r; do
     q projects remove-iam-policy-binding "$PROJECT_ID" --member="$m" --role="$r" --condition=None; done
   rm -f "$STATE/project-grants"; echo "  Model Armor roles removed"
 fi
@@ -48,7 +48,7 @@ gcloud projects get-iam-policy "$PROJECT_ID" --format=json | "$PY" -c "
 import json,sys
 for b in json.load(sys.stdin)['bindings']:
     for m in b['members']:
-        if 'agents.global' in m and '/reasoningEngines/' in m: print(m, b['role'])" | while read -r m r; do
+        if 'agents.global' in m and '/reasoningEngines/' in m: print(m, b['role'])" | tr -d '' | while read -r m r; do  # CR: Windows Python
   q projects remove-iam-policy-binding "$PROJECT_ID" --member="$m" --role="$r" --condition=None && echo "  removed $r from a deleted agent's identity"
 done
 

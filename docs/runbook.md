@@ -23,7 +23,7 @@ settings and the `mask` filter for anything you paste into a ticket.
 1. Change the pin on a branch. `pr-checks` resolves the pins (`pip install --dry-run`), runs the unit tests, and runs
    the red-team set against the small profile.
 2. If the pins do not resolve, stop: the upgrade needs a matching release of the package that constrains it.
-   Seen live: `google-genai==3.6.1` with `google-adk==2.15.1`, which requires `google-genai<3`.
+   Seen live: `google-genai==3.6.1` with `google-cloud-aiplatform==2.10.0`, which requires `google-genai<3`.
 3. Merge, then run the `deploy` workflow for one agent at a time (fx_agent first: it has one caller).
 4. After each deploy: the smoke test in the workflow, then `cloud/eval_cloud.py`.
 5. **Roll back** = revert the pull request and deploy again. An update is a new revision of the same engine: the
