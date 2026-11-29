@@ -1,0 +1,8 @@
+# Model Armor checks the content of every outbound request and its response with one template.
+# failOpen false: if Model Armor cannot answer, the call is refused (fail closed, as the local guard).
+name: projects/${PROJECT_ID}/locations/${REGION}/authzExtensions/${MA_EXTENSION}
+service: modelarmor.${REGION}.rep.googleapis.com
+failOpen: false
+timeout: 1s
+metadata:
+  model_armor_settings: '[{"request_template_id": "projects/${PROJECT_ID}/locations/${REGION}/templates/${MA_TEMPLATE}", "response_template_id": "projects/${PROJECT_ID}/locations/${REGION}/templates/${MA_TEMPLATE}"}]'

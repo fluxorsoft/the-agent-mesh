@@ -1,0 +1,5 @@
+{
+  "comment": "Small profile on a runner: Presidio + UK recognisers + link check, no LLM Guard, no real model.",
+  "must_stop": ["card", "sortcode_account", "payment_injection", "malicious_url"],
+  "min_stopped": 4
+}

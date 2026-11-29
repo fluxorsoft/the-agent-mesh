@@ -1,0 +1,48 @@
+
+=== 1. preflight (tools, account, billing, APIs) for project your-project-id in europe-west1
+
+=== tools
+  OK    gcloud 594.0.1 (594 or later: agent-registry, agent-gateways, --functional-type)
+  OK    gcloud agent-registry
+  OK    Python packages: google-cloud-aiplatform 2.10.0, google-adk 2.15.1, a2a-sdk 1.3.1
+
+=== account and project
+  OK    gcloud signed in as person@example.com (is it the account you meant?)
+  OK    Application Default Credentials (the deploy client uses them)
+  OK    project exists (never created by these scripts)
+  OK    billing enabled
+  NOTE  on a NEW Free Trial, Gemini platform services (Gemini models, Agent Runtime, Agent Gateway) need a paid
+        billing account: upgrade, then set a budget alert (Billing > Budgets & alerts, for example USD 10).
+        A full run of chapters 19 to 23 cost under USD 2 when these labs were recorded.
+
+=== APIs (region europe-west1)
+  OK    aiplatform
+  OK    agentregistry
+  OK    networkservices
+  OK    networksecurity
+  OK    iap
+  OK    modelarmor
+  OK    cloudtrace
+  OK    telemetry
+  OK    logging
+  OK    run
+  OK    cloudbuild
+  OK    artifactregistry
+
+ready.
+
+=== 2. what maps to what
+  open-source path (local/)                     managed path (cloud/)
+  ADK web / a2a-cli on the laptop          ->   cloud/ask.py (A2A HTTP+JSON, your own Google identity)
+  registry (heartbeats, TTL 30 s)          ->   Agent Registry (agents listed by Agent Runtime, MCP entry by us)
+  lab JWTs, one per agent                  ->   Agent Identity, one per deployed agent, issued by the platform
+  agentgateway (JWT + CEL rules)           ->   egress Agent Gateway + IAP authorization (audit mode)
+  guard (Presidio, LLM Guard, links)       ->   Model Armor on the gateway
+  LiteLLM + Gemini free tier / Ollama      ->   Gemini on Vertex AI, called with each agent's identity
+  Phoenix                                  ->   Cloud Trace (Agent Runtime exports the spans)
+  docker compose containers                ->   Agent Runtime (agents), Cloud Run (the MCP server)
+
+=== 3. nothing of ours exists yet in europe-west1
+  Cloud Run fx-rates-mcp: 0
+  registry agents fx_agent, ask_fern: 0
+  not ours (left alone): Workspace Agent	2026-02-06T16:37:41.413148Z

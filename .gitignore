@@ -16,3 +16,10 @@ __pycache__/
 # Your own lab runs (the recorded ones are labs/chNN/*.out.txt)
 my-*.txt
 local/up.log
+
+# The managed path: your settings, the deploy state (engine names, identities) and the deploy client
+cloud/.env
+cloud/.state/
+.venv-cloud/
+.venv-ci/
+cloud/runtime/requirements-candidate.txt

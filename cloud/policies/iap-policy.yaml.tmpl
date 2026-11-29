@@ -1,0 +1,10 @@
+name: projects/${PROJECT_ID}/locations/${REGION}/authzPolicies/${IAP_POLICY}
+target:
+  resources:
+  - projects/${PROJECT_ID}/locations/${REGION}/agentGateways/${GATEWAY_NAME}
+policyProfile: REQUEST_AUTHZ
+action: CUSTOM
+customProvider:
+  authzExtension:
+    resources:
+    - projects/${PROJECT_ID}/locations/${REGION}/authzExtensions/${IAP_EXTENSION}

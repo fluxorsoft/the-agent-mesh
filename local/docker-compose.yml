@@ -104,8 +104,8 @@ services:
     healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8070), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
 
   guard:
-    image: fernhollow/guard:1.0
-    build: {context: .., dockerfile: local/images/guard.Dockerfile}
+    image: fernhollow/guard:${GUARD_TAG:-1.0}
+    build: {context: .., dockerfile: "${GUARD_DOCKERFILE:-local/images/guard.Dockerfile}"}   # CI: guard-slim
     restart: unless-stopped
     command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8060", "--log-level", "warning"]
     environment:

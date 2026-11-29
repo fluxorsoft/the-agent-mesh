@@ -1,0 +1,27 @@
+
+=== 1. the build permission: Cloud Run source deploys build as the Compute Engine default service account
+  roles/run.builder -> the default compute service account
+
+=== 2. deploy: no public access, functional type mcp-server, at most one instance
+Building using Dockerfile and deploying container to Cloud Run service [fx-rates-mcp] region [europe-west1]
+Building and deploying...
+Building Container...done
+Done.
+Service [fx-rates-mcp] revision [fx-rates-mcp-00003-wgh] has been deployed and is serving 100 percent of traffic.
+Service URL: https://fx-rates-mcp-PROJECT_NUMBER.europe-west1.run.app
+  deployed in 77 s: https://fx-rates-mcp-HASH-ew.a.run.app
+  functional type: mcp-server, max instances: 1
+
+=== 3. no token, no answer (a JSON-RPC body: an empty POST gets 411, not 403)
+  POST /mcp with no token   -> HTTP 403
+  POST /mcp with YOUR token -> HTTP 200 (you are a project owner)
+
+=== 4. Agent Registry: what Cloud Run registered by itself
+   'fx-rates-mcp' interfaces: none | attributes: agentregistry.googleapis.com/system/RuntimeReference
+
+=== 5. the explicit entry, with the /mcp interface the FX agent needs
+  created in 3 s
+  listed after 8 s:
+   'fx_rates_mcp' interfaces: ['JSONRPC https://fx-rates-mcp-HASH-ew.a.run.app/mcp']
+   'fx-rates-mcp' interfaces: none
+# exit code 0

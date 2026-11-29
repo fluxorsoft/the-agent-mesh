@@ -19,7 +19,6 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 import litellm
-
 from mesh_common.models import mesh_model
 
 litellm.suppress_debug_info = True

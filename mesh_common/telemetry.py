@@ -13,10 +13,7 @@ import logging
 import os
 
 from opentelemetry import propagate, trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter, SpanExportResult
+from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
 log = logging.getLogger("mesh.telemetry")
 _done = False
@@ -46,9 +43,19 @@ def setup(service_name: str) -> None:
         return
     _done = True
     endpoint = os.getenv("MESH_TRACE_ENDPOINT")
+    if os.getenv("MESH_PLATFORM", "local").lower() == "cloud":
+        # Agent Runtime exports the spans to Cloud Trace itself; we only make sure traceparent travels on A2A
+        _instrument_httpx()
+        return
     if not endpoint:
         log.info("tracing off (MESH_TRACE_ENDPOINT is empty)")
         return
+    # imported here: the managed path has no OTLP collector and does not need the exporter
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
     processor = BatchSpanProcessor(_DropNoise(OTLPSpanExporter(endpoint=endpoint.rstrip("/") + "/v1/traces")))
     current = trace.get_tracer_provider()
     if isinstance(current, TracerProvider):
@@ -63,6 +70,10 @@ def setup(service_name: str) -> None:
         provider.add_span_processor(processor)
         trace.set_tracer_provider(provider)
         log.info("tracing: %s -> %s", service_name, endpoint)
+    _instrument_httpx()
+
+
+def _instrument_httpx() -> None:
     try:
         from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 

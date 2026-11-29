@@ -4,16 +4,19 @@
 #   bash scripts/up.sh           start with the profile in local/.env (full the first time)
 #   bash scripts/up.sh --small   no Phoenix, no LLM Guard: for a laptop with 8 GB of RAM
 #   bash scripts/up.sh --full    everything
+#   bash scripts/up.sh --ci      small, slim guard image, no Ollama, the stand-in model (a GitHub runner)
 #
 # First run: about 15 minutes (image pulls, two builds, the Ollama model). Later runs: under a minute.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 PROFILE=""
+CI_MODE=""
 for arg in "$@"; do
   case "$arg" in
     --full) PROFILE=full ;;
     --small) PROFILE=small ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    --ci) PROFILE=small; CI_MODE=1 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -36,6 +39,9 @@ fi
 for f in ask_fern fx_agent looping_agent; do [ -f "secrets/$f.env" ] || : > "secrets/$f.env"; done
 chmod 600 secrets/aistudio.env secrets/*.env
 
+if [ -n "$CI_MODE" ]; then
+  setenv MODEL_ALIAS mesh-stub; setenv GUARD_DOCKERFILE local/images/guard-slim.Dockerfile; setenv GUARD_TAG slim
+fi
 if [ "$(getenv MODEL_ALIAS)" = auto ]; then
   if grep -qE '^GEMINI_API_KEY=.+' secrets/aistudio.env; then setenv MODEL_ALIAS mesh-free; else setenv MODEL_ALIAS mesh-local; fi
 fi
@@ -64,12 +70,13 @@ tools_w python scripts/make_tokens.py --out local/secrets
 chmod -R a+rX secrets/id secrets/gateway secrets/trust   # the containers run as their own users
 
 PLATFORM="postgres litellm ollama registry guard agentgateway fx_rates_mcp"
+[ -n "$CI_MODE" ] && PLATFORM="${PLATFORM/ollama /}"   # CI: no Ollama (the stand-in model needs none)
 [ "$PROFILE" = full ] && PLATFORM="$PLATFORM phoenix"
 t=$(now); quiet dc up -d $PLATFORM; quiet dc up -d --force-recreate agentgateway
 [ "$PROFILE" = small ] && dc rm -sf phoenix >/dev/null 2>&1 || true
 echo "platform up in $(( $(now) - t )) s"
 t=$(now)
-for m in ${OLLAMA_MODELS:-qwen2.5:3b}; do quiet dc exec -T ollama ollama pull "$m"; done
+[ -z "$CI_MODE" ] && for m in ${OLLAMA_MODELS:-qwen2.5:3b}; do quiet dc exec -T ollama ollama pull "$m"; done
 echo "ollama model ready in $(( $(now) - t )) s"
 tools_w python scripts/litellm_setup.py local/secrets
 quiet dc up -d fx_agent ask_fern

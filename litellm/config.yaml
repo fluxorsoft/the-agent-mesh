@@ -33,6 +33,12 @@ model_list:
       model: gemini/gemini-0.0-no-such-model
       api_key: os.environ/GEMINI_API_KEY
 
+  - model_name: mesh-stub            # CI only: a fixed answer and no model behind it (CI tests the guard, not Gemini)
+    litellm_params:
+      model: openai/mesh-stub
+      api_key: not-used
+      mock_response: "STUB: a fixed answer from the CI stand-in model."
+
 router_settings:
   fallbacks:
     - mesh-free: [mesh-free-2, mesh-local]

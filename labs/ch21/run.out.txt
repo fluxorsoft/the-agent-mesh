@@ -1,0 +1,52 @@
+
+=== 1. fx_agent: build from source, 1 vCPU / 2 GiB, scale to zero, Agent Identity
+creating fx_agent on Agent Runtime in europe-west1 (build from source; about 3 to 5 minutes) ...
+fx_agent created in 177 s
+  resource  projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  identity  agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+
+=== 2. fx_agent's grants: read Agent Registry, call the MCP server on Cloud Run (nothing else)
+  roles/agentregistry.viewer (project)  -> fx_agent
+  roles/run.invoker on fx-rates-mcp    -> fx_agent
+
+=== 3. ask_fern
+creating ask_fern on Agent Runtime in europe-west1 (build from source; about 3 to 5 minutes) ...
+ask_fern created in 167 s
+  resource  projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  identity  agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+
+=== 4. ask_fern's grants: read Agent Registry, call fx_agent (on that one engine only)
+  roles/agentregistry.viewer (project)  -> ask_fern
+  roles/aiplatform.user on fx_agent granted to ask_fern's identity
+
+=== 5. the project-level grants to agent identities: our two, and the one the platform made for every agent
+   roles/agentregistry.viewer -> principal://agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+   roles/agentregistry.viewer -> principal://agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+   roles/aiplatform.agentDefaultAccess -> principalSet://agents.global.org-ORG_ID.system.id.goog/attribute.platformContainer/aiplatform/projects/PROJECT_NUMBER
+
+=== 6. wait for the grants to spread (a brand-new identity's calls fail for one to two minutes)
+Q (fx_agent): Convert 1 GBP to EUR
+A: For 1 GBP converted to EUR:
+
+* **Exchange Rate:** 1.1975
+* **Date:** 2026-11-27
+* **Converted Amount:** 1.2 EUR
+   [6.9 s, TASK_STATE_COMPLETED, attempt 1]
+   attempt 1: TASK_STATE_FAILED after 2.2 s (Agent execution failed. (error_id: e01e8e313b57)); waiting for the grants to spread ...
+   attempt 2: TASK_STATE_FAILED after 0.3 s (Agent execution failed. (error_id: ddfaacba9bb4)); waiting for the grants to spread ...
+   attempt 3: TASK_STATE_FAILED after 1.3 s (Agent execution failed. (error_id: aa9ce92e7fa8)); waiting for the grants to spread ...
+   attempt 4: TASK_STATE_FAILED after 0.2 s (Agent execution failed. (error_id: fe9d42a430fe)); waiting for the grants to spread ...
+Q (ask_fern): How much is 100 GBP in EUR?
+A: As of 2026-11-27, the exchange rate for GBP to EUR is 1.1975. 100 GBP converts to 119.75 EUR.
+   [8.7 s, TASK_STATE_COMPLETED, attempt 5]
+
+=== 7. the deployments
+ask_fern: projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  identity      agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  limits        cpu=1 memory=2Gi min=0 max=1 concurrency=3
+  gateway       None
+fx_agent: projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  identity      agents.global.org-ORG_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/europe-west1/reasoningEngines/ENGINE_ID
+  limits        cpu=1 memory=2Gi min=0 max=1 concurrency=3
+  gateway       None
+# exit code 0

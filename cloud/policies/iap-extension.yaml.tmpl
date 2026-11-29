@@ -1,0 +1,8 @@
+# Who may call what, checked by IAP on every outbound request. DRY_RUN: decisions are logged, nothing is refused.
+# (Enforcing needs an allow rule for every Google API the agents use, or their calls fail with 498.)
+name: projects/${PROJECT_ID}/locations/${REGION}/authzExtensions/${IAP_EXTENSION}
+service: iap.googleapis.com
+failOpen: false
+timeout: 1s
+metadata:
+  iamEnforcementMode: DRY_RUN

@@ -1,0 +1,3 @@
+# The deploy client and the lab tools (your machine or VM, not Agent Runtime). Exact pins, checked live 2026-11-29.
+-r runtime/requirements.txt
+pyyaml==6.0.4

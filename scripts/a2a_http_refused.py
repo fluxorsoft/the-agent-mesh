@@ -13,7 +13,6 @@ from google.adk.agents.remote_a2a_agent import AGENT_CARD_WELL_KNOWN_PATH, Remot
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-
 TOKEN = pathlib.Path("local/secrets/id/ask_fern/token.jwt").read_text().strip()
 
 

@@ -8,6 +8,10 @@
   too (fail closed).
 - never states a rate fx_agent did not return: when fx_agent is down, refused or returns no rate, the customer
   gets a fixed reply and the model is not asked to improvise.
+
+On the managed path (MESH_PLATFORM=cloud, Agent Runtime) fx_agent comes from Agent Registry and is called with Ask
+Fern's Agent Identity; the guardrail is Model Armor on the egress Agent Gateway, which answers a blocked call with
+HTTP 403 "Security Policy Violation". on_model_error turns that into the same hand-over reply.
 """
 import json
 import logging
@@ -24,7 +28,7 @@ from google.adk.tools.agent_tool import AgentTool
 from google.genai import types
 
 from mesh_common import identity, registry_client, telemetry
-from mesh_common.models import mesh_model
+from mesh_common.models import mesh_model, on_cloud
 
 log = logging.getLogger("ask_fern")
 telemetry.setup("ask_fern")
@@ -32,10 +36,12 @@ telemetry.setup("ask_fern")
 HANDOVER = "I can't help with that here. Please call us or sign in to the app."
 FX_DOWN = ("Sorry, our exchange-rate service is not available right now, so I can't give you a rate. "
            "Please try again later, or check the rates in the app.")
+TROUBLE = "Sorry, I'm having trouble answering right now. Please try again in a few minutes, or call us."
 GUARD_URL = os.getenv("GUARD_URL", "http://guard:8060").rstrip("/")
 # GUARD_ENGINES=none switches the checks off on purpose (chapter 12 only); an empty or broken guard is a block
-_engines = os.getenv("GUARD_ENGINES", "presidio,llmguard,urls")
-GUARD_OFF = _engines.strip().lower() == "none"
+_engines = os.getenv("GUARD_ENGINES", "gateway" if on_cloud() else "presidio,llmguard,urls")
+# "gateway": the managed path, where Model Armor on the Agent Gateway checks every call (no guard service)
+GUARD_OFF = _engines.strip().lower() in ("none", "gateway")
 GUARD_ENGINES = [] if GUARD_OFF else [e for e in _engines.split(",") if e]
 GUARD_FAIL_OPEN = os.getenv("GUARD_FAIL_OPEN", "false").lower() == "true"
 # FX_FAILSAFE=false turns off the fixed "service unavailable" reply, only to show what the model does alone
@@ -122,7 +128,7 @@ def before_tool(tool, args, tool_context):
         if _guard(str(args.get("request", args)), "outbound_a2a")["blocked"]:
             tool_context.state["temp:refuse"] = True
             return {"result": "BLOCKED"}
-        if FX_FAILSAFE and not registry_client.alive(FX_AGENT_NAME, "a2a-agent"):
+        if FX_FAILSAFE and not _fx_alive():
             log.warning("%s is not alive in the registry: fixed reply, no call", FX_AGENT_NAME)
             tool_context.state["temp:fx_failed"] = True
             return {"result": "FX_UNAVAILABLE"}
@@ -136,7 +142,8 @@ def _fx_failed(text: str) -> bool:
     """No rate in the answer, or an A2A or gateway error passed through as text."""
     low = text.lower()
     markers = ("fx_unavailable", "failed to initialize remote a2a agent", "a2a request failed",
-               "authorization failed", "authentication failed", "connecterror", "failed to create mcp session")
+               "authorization failed", "authentication failed", "connecterror", "failed to create mcp session",
+               "agent execution failed", "security policy violation", "403 forbidden")
     return (not text.strip()) or any(m in low for m in markers) or not _RATE.search(text)
 
 
@@ -158,12 +165,42 @@ def on_tool_error(tool, args, tool_context, error):
     return None
 
 
+def _is_policy_block(error) -> bool:
+    text = str(error)
+    return "Security Policy Violation" in text or ("403" in text and "PERMISSION_DENIED" in text)
+
+
+def on_model_error(callback_context, llm_request, error):
+    """Model Armor on the Agent Gateway blocked this model call (HTTP 403): the customer gets the hand-over reply.
+    Any other model error gets a fixed "having trouble" reply: never an error page, never an improvised answer."""
+    if _is_policy_block(error):
+        log.warning("model call blocked by the gateway's policy: %.160s", error)
+        callback_context.state["temp:refuse"] = True
+        return _reply(HANDOVER)
+    # any other model failure (a retired model, a quota, an outage): logged in full, a fixed reply to the customer
+    log.error("model call failed (%s): %.300s", type(error).__name__, error)
+    return _reply(TROUBLE)
+
+
+def _fx_alive() -> bool:
+    if on_cloud():
+        from mesh_common import cloud_registry
+
+        return cloud_registry.alive(FX_AGENT_NAME)
+    return registry_client.alive(FX_AGENT_NAME, "a2a-agent")
+
+
 # ---------- the FX agent, found by name ----------
 async def _add_identity(request: httpx.Request) -> None:
     request.headers.update(identity.auth_header())  # Ask Fern's own token, read fresh on every call
 
 
 def _fx_remote() -> RemoteA2aAgent:
+    if on_cloud():
+        from mesh_common import cloud_registry
+
+        return cloud_registry.remote_a2a_agent(
+            FX_AGENT_NAME, "Fernhollow Treasury FX agent: live exchange rates and currency conversions.")
     try:
         entry = registry_client.resolve(FX_AGENT_NAME, "a2a-agent", wait_s=float(os.getenv("RESOLVE_WAIT_S", "10")))
     except LookupError:
@@ -195,4 +232,5 @@ root_agent = LlmAgent(
     before_tool_callback=before_tool,
     after_tool_callback=after_tool,
     on_tool_error_callback=on_tool_error,
+    on_model_error_callback=on_model_error,
 )

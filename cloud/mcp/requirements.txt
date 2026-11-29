@@ -1,0 +1,5 @@
+fastmcp==4.2.6
+mcp==2.3.0
+httpx==0.29.0
+uvicorn==0.55.0
+opentelemetry-sdk==1.45.2

@@ -1,0 +1,8 @@
+# Egress Agent Gateway (Agent-to-Anywhere): every outbound call of a bound agent goes through it, including its
+# model calls. It governs what Agent Registry lists in this project and region.
+name: projects/${PROJECT_ID}/locations/${REGION}/agentGateways/${GATEWAY_NAME}
+description: Fernhollow mesh egress gateway (lab)
+googleManaged:
+  governedAccessPath: AGENT_TO_ANYWHERE
+registries:
+- //agentregistry.googleapis.com/projects/${PROJECT_ID}/locations/${REGION}

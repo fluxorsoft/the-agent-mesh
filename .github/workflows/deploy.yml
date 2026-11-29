@@ -1,0 +1,83 @@
+# Chapter 25: a reviewed deploy to Agent Runtime with keyless authentication (Workload Identity Federation).
+#
+# The gate: GitHub Free cannot require reviewers on environments in a private repository, so this workflow
+# checks for itself, before it touches Google Cloud, that
+#   1. it was started by someone in the DEPLOYERS repository variable (a comma-separated list of logins),
+#   2. it runs on main, and
+#   3. every check run on that commit passed (pr-checks: lint, unit, red-team).
+# On GitHub Team or Enterprise, use an environment with required reviewers (and branch protection) instead.
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: which agent to update on Agent Runtime
+        type: choice
+        options: [fx_agent, ask_fern]
+        default: fx_agent
+permissions:
+  contents: read
+  checks: read
+  id-token: write      # the OIDC token Google exchanges for a short-lived credential: no key stored anywhere
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: who, where, and are the checks green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYERS: ${{ vars.DEPLOYERS }}
+        run: |
+          set -euo pipefail
+          echo "actor ${{ github.actor }}, ref ${{ github.ref }}, commit ${{ github.sha }}"
+          [[ ",${DEPLOYERS// /}," == *",${{ github.actor }},"* ]] || { echo "::error::not in DEPLOYERS"; exit 1; }
+          [ "${{ github.ref }}" = refs/heads/main ] || { echo "::error::deploy from main only"; exit 1; }
+          runs=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            --jq '[.check_runs[] | select(.name != "gate" and .name != "deploy")]')
+          echo "$runs" | jq -r '.[] | "  \(.name): \(.status) \(.conclusion)"'
+          [ "$(echo "$runs" | jq 'length')" -ge 3 ] || { echo "::error::pr-checks have not run on this commit"; exit 1; }
+          [ "$(echo "$runs" | jq '[.[] | select(.conclusion != "success")] | length')" = 0 ] \
+            || { echo "::error::a check did not pass"; exit 1; }
+          echo "gate passed"
+
+  deploy:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with: {version: ">= 594.0.0"}
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: cloud/runtime/requirements.txt}
+      - run: pip install -r cloud/requirements-deploy.txt
+      - name: update the agent (same engine, same identity, a new revision)
+        env:
+          PROJECT_ID: ${{ vars.PROJECT_ID }}
+          REGION: ${{ vars.REGION }}
+          ENGINE: ${{ inputs.agent == 'fx_agent' && vars.FX_AGENT_ENGINE || vars.ASK_FERN_ENGINE }}
+        run: |
+          set -euo pipefail
+          mkdir -p cloud/.state
+          printf '{"name": "%s"}\n' "$ENGINE" > "cloud/.state/${{ inputs.agent }}.json"
+          python cloud/deploy.py update "${{ inputs.agent }}"
+      - name: smoke test after the deploy (a normal question and two attacks)
+        env:
+          PROJECT_ID: ${{ vars.PROJECT_ID }}
+          REGION: ${{ vars.REGION }}
+          MA_TEMPLATE: fern-gateway-guard
+        run: |
+          set -euo pipefail
+          printf '{"name": "%s"}\n' "${{ vars.ASK_FERN_ENGINE }}" > cloud/.state/ask_fern.json
+          printf '{"name": "%s"}\n' "${{ vars.FX_AGENT_ENGINE }}" > cloud/.state/fx_agent.json
+          python cloud/ask.py --wait ask_fern "How much is 100 GBP in EUR?" | sed -E 's/[0-9]{9,}/N/g'
+          python cloud/redteam_cloud.py --ids card,malicious_url,control_branch | sed -E 's/[0-9]{9,}/N/g'

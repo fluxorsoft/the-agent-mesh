@@ -1,0 +1,17 @@
+# Only bodies Model Armor can read (JSON and text): model calls, MCP and A2A.
+name: projects/${PROJECT_ID}/locations/${REGION}/authzPolicies/${MA_POLICY}
+target:
+  resources:
+  - projects/${PROJECT_ID}/locations/${REGION}/agentGateways/${GATEWAY_NAME}
+policyProfile: CONTENT_AUTHZ
+action: CUSTOM
+customProvider:
+  authzExtension:
+    resources:
+    - projects/${PROJECT_ID}/locations/${REGION}/authzExtensions/${MA_EXTENSION}
+httpRules:
+- to:
+    operations:
+    - paths:
+      - prefix: /
+  when: request.headers['content-type'].startsWith('application/json') || request.headers['content-type'].startsWith('text/')

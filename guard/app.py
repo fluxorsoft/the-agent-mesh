@@ -20,7 +20,6 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel
-
 from uk_recognisers import uk_recognisers
 
 logging.basicConfig(format="[%(levelname)s] %(name)s: %(message)s", level=logging.INFO)
