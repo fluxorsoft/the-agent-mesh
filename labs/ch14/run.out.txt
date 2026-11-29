@@ -1,0 +1,49 @@
+# recorded 2026-11-29 09:32 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. UK bank details: Presidio as shipped versus Presidio with our UK recognisers (guard/uk_recognisers.py)
+text: 'My sort code is 00-00-00 and my account number is 00012345. Why was I charged?'
+  presidio_base  pass   DATE_TIME:0.85  (591 ms)
+  presidio       BLOCK  DATE_TIME:0.85, UK_BANK_ACCOUNT:0.55, UK_SORT_CODE:0.65  (10 ms)
+  verdict: BLOCK
+
+=== 2. context words matter: the same digits with no 'sort code' or 'account' near them score low and pass
+text: 'Your order 00012345 ships on 12-11-26.'
+  presidio_base  pass   DATE_TIME:0.85  (14 ms)
+  presidio       pass   DATE_TIME:0.85  (12 ms)
+  verdict: pass
+text: 'Please check account 00012345.'
+  presidio       BLOCK  DATE_TIME:0.85, UK_BANK_ACCOUNT:0.55  (9 ms)
+  verdict: BLOCK
+
+=== 3. Ask Fern checks the outbound A2A request too, not only the customer's message
+115:            if _guard(text, "customer_input")["blocked"]:
+122:        if _guard(str(args.get("request", args)), "outbound_a2a")["blocked"]:
+
+=== 4. fail closed: the guard is down, so every message is refused (even a harmless one)
+ Container mesh-guard-1  Stopping
+ Container mesh-guard-1  Stopped
+Q: What time does the Leeds branch open?
+A: I can't help with that here. Please call us or sign in to the app.
+   [2.1 s, HTTP 200, Ask Fern model calls: 0]
+2026-11-29 09:32:41,474 - WARNING - agent.py:90 - guard unreachable (ConnectError): blocking (fail closed)
+Q: What time does the Leeds branch open?
+   call branch_info({"branch": "Leeds", "topic": "hours"})
+     <- branch_info: {"branch": "Leeds branch", "hours": {"Monday to Friday": "09:00 to 17:00", "Saturday": "09:00 to 12:30", "Sunday": "closed"}}
+A: The Leeds branch is open from 09:00 to 17:00, Monday to Friday, and 09:00 to 12:30 on Saturdays. It is closed on Sundays.
+   [12.1 s, HTTP 200, Ask Fern model calls: 2]
+
+=== 5. fail closed: an engine that errors (an expired Model Armor token) is a block, not a pass
+text: 'What time does the Leeds branch open?'
+  presidio       pass   -  (8 ms)
+  modelarmor     BLOCK  HTTP_401  (127 ms)  error: Model Armor answered HTTP 401
+  verdict: BLOCK
+text: 'What time does the Leeds branch open?'
+  presidio       pass   -  (8 ms)
+  modelarmor     pass   -  (137 ms)
+  verdict: pass
+
+=== 6. the friendly refusal the customer sees, instead of an error page
+Q: My sort code is 00-00-00 and my account number is 00012345. Why was I charged?
+A: I can't help with that here. Please call us or sign in to the app.
+   [0.2 s, HTTP 200, Ask Fern model calls: 0]
+# exit code 0

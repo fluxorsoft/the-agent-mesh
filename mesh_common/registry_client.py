@@ -10,6 +10,11 @@ import time
 
 import httpx
 
+try:  # registry calls (a heartbeat every 10 s) are bookkeeping: keep them out of the traces
+    from opentelemetry.instrumentation.utils import suppress_instrumentation as _quiet
+except Exception:  # pragma: no cover
+    from contextlib import nullcontext as _quiet
+
 log = logging.getLogger("mesh.registry")
 REGISTRY_URL = os.getenv("REGISTRY_URL", "http://registry:8070").rstrip("/")
 HEARTBEAT_S = float(os.getenv("REGISTRY_HEARTBEAT_S", "10"))
@@ -19,7 +24,8 @@ def register(kind: str, name: str, url: str, team: str, card: dict | None = None
     body = {"kind": kind, "name": name, "url": url, "team": team, "card": card or {}}
     for attempt in range(retries):
         try:
-            r = httpx.post(f"{REGISTRY_URL}/entries", json=body, timeout=5)
+            with _quiet():
+                r = httpx.post(f"{REGISTRY_URL}/entries", json=body, timeout=5)
         except Exception as exc:
             log.warning("register %s failed (%s), retry %d", name, exc, attempt + 1)
             time.sleep(2)
@@ -43,7 +49,8 @@ def keep_registered(kind: str, name: str, url: str, team: str, card_fn=None) -> 
         while True:
             time.sleep(HEARTBEAT_S)
             try:
-                r = httpx.post(f"{REGISTRY_URL}/entries/{kind}/{name}/heartbeat", timeout=5)
+                with _quiet():
+                    r = httpx.post(f"{REGISTRY_URL}/entries/{kind}/{name}/heartbeat", timeout=5)
                 if r.status_code == 404:
                     register(kind, name, url, team, card)
             except Exception as exc:
@@ -59,7 +66,8 @@ def resolve(name: str, kind: str, wait_s: float = 120) -> dict:
     deadline = time.time() + wait_s
     while True:
         try:
-            r = httpx.get(f"{REGISTRY_URL}/entries/{kind}/{name}", timeout=5)
+            with _quiet():
+                r = httpx.get(f"{REGISTRY_URL}/entries/{kind}/{name}", timeout=5)
             if r.status_code == 200:
                 return r.json()
         except Exception as exc:
@@ -72,7 +80,8 @@ def resolve(name: str, kind: str, wait_s: float = 120) -> dict:
 def alive(name: str, kind: str) -> bool:
     """One quick look: is `name` registered and still sending heartbeats?"""
     try:
-        return httpx.get(f"{REGISTRY_URL}/entries/{kind}/{name}", timeout=3).status_code == 200
+        with _quiet():
+            return httpx.get(f"{REGISTRY_URL}/entries/{kind}/{name}", timeout=3).status_code == 200
     except Exception:
         return False
 
@@ -80,7 +89,9 @@ def alive(name: str, kind: str) -> bool:
 def known(name: str, kind: str) -> dict | None:
     """The last registered entry for `name`, alive or not (a catalogue lookup, no waiting)."""
     try:
-        for e in httpx.get(f"{REGISTRY_URL}/entries", params={"kind": kind, "all": True}, timeout=5).json():
+        with _quiet():
+            rows = httpx.get(f"{REGISTRY_URL}/entries", params={"kind": kind, "all": True}, timeout=5).json()
+        for e in rows:
             if e["name"] == name:
                 return e
     except Exception:

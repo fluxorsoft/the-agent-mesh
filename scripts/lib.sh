@@ -30,3 +30,7 @@ wait_alive() {
   for _ in $(seq 1 90); do curl -sf -o /dev/null "http://127.0.0.1:$port/entries/$2/$1" && return 0; sleep 2; done
   echo "$1 did not register" >&2; return 1
 }
+# agentgateway v1.7.0 keeps a backend's address once resolved: after a backend container is recreated (new IP)
+# its route fails with "Connection refused" until the gateway restarts. Call this after recreating fx_agent or
+# fx_rates_mcp.
+gw_refresh() { dc restart agentgateway >/dev/null 2>&1; sleep 2; }

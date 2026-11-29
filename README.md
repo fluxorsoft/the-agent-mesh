@@ -32,10 +32,10 @@ their draw.io sources next to them.
 
 | | Full profile | Small profile |
 |---|---|---|
-| Memory Docker can use | 6 GB (peak measured: about 5.4 GiB) | about 4.5 GB (an 8 GB laptop) |
+| Memory Docker can use | 6 GB or more (peak measured: 5.3 GiB) | 5.5 to 6 GB: an 8 GB laptop (peak measured: 4.6 GiB) |
 | CPU | 4 cores or more (8 is better) | 4 cores |
 | Free disk | 30 GB (images, the model, volumes) | 30 GB |
-| Time for the first start | about 15 minutes (downloads and two builds) | the same |
+| Time for the first start | about 15 minutes on a home connection (5 minutes on a cloud VM) | the same |
 | Software | Docker with Compose v2.20 or later, git, bash (Git Bash on Windows) | the same |
 
 The **small profile** leaves out Phoenix (traces) and LLM Guard (the prompt-injection classifier). Chapters 15
@@ -102,7 +102,9 @@ real customer data into this lab; the red-team set uses published test values fo
 
 The free tier has limits per model, about **20 requests a minute** for `gemini-3.5-flash-lite` when this was
 written (measured in chapter 18). One customer question takes 4 to 6 model calls, so that is three or four
-questions a minute. When a model says 429 (quota) or 503 (busy), LiteLLM moves on along the chain:
+questions a minute. There is a daily limit too: while these labs were built, `gemini-3.5-flash-lite` answered
+429 with "retry in 76703s" (until the next day) after about 480 requests. When a model says 429 (quota) or
+503 (busy), LiteLLM moves on along the chain:
 
 ```
 mesh-free:  gemini-3.5-flash-lite  ->  gemini-3.1-flash-lite  ->  Ollama qwen2.5:3b (your CPU)
@@ -126,8 +128,8 @@ bash scripts/up.sh                   # full profile (the default)
 bash scripts/up.sh --small           # or the small profile, for an 8 GB laptop
 ```
 
-The first run takes about 15 minutes: it pulls about 15 GB of images, builds two images, downloads the 2 GB
-Ollama model, makes the secrets (random passwords, a signing key, a token per agent, a TLS certificate for the
+The first run takes about 15 minutes on a home connection (311 seconds on a cloud VM with fast downloads): it
+pulls the images, builds two (21 GB of images in all), downloads the 2 GB Ollama model, makes the secrets (random passwords, a signing key, a token per agent, a TLS certificate for the
 gateway) and one LiteLLM key per agent. Later runs take under a minute. `up.sh` is safe to run again; it switches
 profiles too.
 
@@ -187,15 +189,24 @@ saved output, the shape should not.
 
 ## Memory: which profile for your machine
 
-Measured with `bash scripts/mem_sample.sh` (peak per container while Ask Fern answers an FX question):
+Measured with `bash scripts/mem_sample.sh` (peak per container while Ask Fern answers an FX question, agents on
+Ollama, the worst case; `labs/ch05/run.out.txt` has the run):
 
 | Container | Full profile | Small profile | Limit set |
 |---|---|---|---|
-| ollama (qwen2.5:3b loaded, 8k context) | see `labs/ch05/run.out.txt` | | 4 GiB |
-| litellm | | | 1.5 GiB |
-| phoenix | | not running | 1 GiB |
-| guard | | (Presidio only) | 1 GiB |
-| ask_fern, fx_agent, fx_rates_mcp, registry, agentgateway, postgres | | | 3.2 GiB together |
+| ollama (qwen2.5:3b loaded, 8k context) | 2,518 MiB | 2,519 MiB | 4 GiB |
+| litellm | 1,001 MiB | 1,001 MiB | 1.5 GiB |
+| phoenix | 458 MiB | not running | 1 GiB |
+| guard | 471 MiB (Presidio + LLM Guard) | 244 MiB (Presidio only) | 1 GiB |
+| ask_fern, fx_agent | 332 + 334 MiB | 331 + 332 MiB | 1 GiB, 768 MiB |
+| fx_rates_mcp, postgres, registry, agentgateway | 210 MiB | 205 MiB | 256, 256, 192, 256 MiB |
+| **Total, agents on Ollama** | **5.3 GiB** | **4.6 GiB** | |
+| **Total, agents on the Gemini free tier** | **3.0 GiB** | **2.3 GiB** | |
+
+With a Gemini key, Ollama stays unloaded unless a fallback reaches it. `docker stats` counts the model's
+memory-mapped file only once it is in use, so the first Ollama answer shows less; the table is the warm figure.
+The small profile was also run with **every container capped at 6 GiB and no swap** (Docker Desktop's budget on an
+8 GB laptop): see `labs/ch05/small-6g.out.txt`.
 
 - **8 GB laptop:** use `--small`, and give Docker 6 GB (Windows: `.wslconfig`; macOS: Docker Desktop settings).
   Close the browser tabs you do not need.
@@ -277,6 +288,18 @@ and `docker compose -f local/docker-compose.yml up -d guard`. The guard needs a 
 that script's comments show. Never copy or mount your gcloud configuration folder. A token lasts up to an hour; when
 it expires the guard **fails closed** (every message is refused) until you push a fresh one. Delete the template when
 you finish.
+
+## When something goes wrong
+
+| What you see | Why, and what to do |
+|---|---|
+| `500 ... upstream call failed: Connect: Connection refused` from the gateway, after you recreated `fx_agent` or `fx_rates_mcp` | agentgateway v1.7.0 keeps a backend's address once resolved; a recreated container has a new one. `docker compose -f local/docker-compose.yml restart agentgateway` (the labs do it for you) |
+| Ask Fern's first answer after a restart is slow | `adk web` loads the agent on the first request, not at start |
+| The FX answer is the fixed "exchange-rate service is not available" reply | the FX agent is down, refused by the gateway, or not alive in the registry: `bash labs/ch09/run.sh` shows which |
+| Every message gets "I can't help with that here" | the guard is down or one of its engines errors (for example an expired Model Armor token): it fails closed. `docker compose -f local/docker-compose.yml logs guard` |
+| HTTP 429 or 503 from Gemini | the free tier's per-minute limit, or the model is busy. On `mesh-free` LiteLLM falls back by itself; wait a minute for the rest |
+| `set: pipefail: invalid option name` | the scripts were checked out with Windows line endings; clone again (the repository forces LF) |
+| preflight says a port is taken | another program uses it: change the port in `local/.env` (the names are in `local/docker-compose.yml`, for example `ASK_FERN_PORT=8001`) |
 
 ## Stop and clean up
 

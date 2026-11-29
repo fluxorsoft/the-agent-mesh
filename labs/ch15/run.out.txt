@@ -1,0 +1,80 @@
+# recorded 2026-11-29 10:13 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. one question that crosses every hop
+Q: How much is 100 GBP in EUR?
+   call fx_agent({"request": "Convert 100 GBP to EUR"})
+     <- fx_agent: {"result": "The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR."}
+A: The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR.
+   [36.2 s, HTTP 200, Ask Fern model calls: 2]
+
+=== 2. the trace in Phoenix, as a tree (bookkeeping spans folded; counts are for the whole trace)
+trace ad4f114155ce...: 76 spans, 1 root(s), project agent-mesh
+POST /run  [36.19 s]
+  invoke_workflow ask_fern  [34.23 s]
+    invoke_agent ask_fern  [34.22 s]
+      POST  [0.13 s]
+      generate_content openai/mesh-free  [13.14 s]
+        GET  [0.01 s]
+      execute_tool fx_agent  [16.17 s]
+        POST  [0.11 s]
+        invoke_workflow fx_agent  [16.04 s]
+          invoke_agent fx_agent  [16.03 s]
+            GET  [0.01 s]
+              GET /*  [0.00 s]
+                GET fx-agent:8081  [0.00 s]
+                  GET /.well-known/agent-card.json  [0.00 s]
+            POST  [0.16 s]
+              POST /*  [15.98 s]
+                POST fx-agent:8081  [0.16 s]
+                  POST /  [15.98 s]
+                    invoke_workflow fx_agent  [15.95 s]
+                      invoke_agent fx_agent  [15.91 s]
+                        MCP send initialize  [0.02 s]
+                        initialize  [0.01 s]
+                          initialize fx-rates  [0.00 s]
+                            POST /mcp  [0.00 s]
+                              initialize  [0.00 s]
+                        MCP send tools/list  [0.03 s]
+                        notifications/initialized  [0.00 s]
+                          notifications/initialized fx-rates  [0.00 s]
+                            POST /mcp  [0.00 s]
+                        tools/list  [0.01 s]
+                          tools/list fx-rates  [0.00 s]
+                            POST /mcp  [0.01 s]
+                              tools/list  [0.00 s]
+                        generate_content openai/mesh-free  [10.51 s]
+                          GET  [0.01 s]
+                        execute_tool get_exchange_rate  [0.20 s]
+                          MCP send initialize  [0.01 s]
+                          initialize  [0.01 s]
+                            initialize fx-rates  [0.00 s]
+                              POST /mcp  [0.00 s]
+                                initialize  [0.00 s]
+                          MCP send tools/call get_exchange_rate  [0.07 s]
+                          notifications/initialized  [0.00 s]
+                            notifications/initialized fx-rates  [0.00 s]
+                              POST /mcp  [0.00 s]
+                          tools/call  [0.05 s]
+                            tools/call fx-rates_get_exchange_rate  [0.00 s]
+                              POST /mcp  [0.05 s]
+                                tools/call get_exchange_rate  [0.04 s]
+                                  frankfurter.lookup  [0.04 s]
+                                    GET  [0.03 s]
+                          MCP send tools/list  [0.01 s]
+                          tools/list  [0.00 s]
+                            tools/list fx-rates  [0.00 s]
+                              POST /mcp  [0.00 s]
+                                tools/list  [0.00 s]
+                        generate_content openai/mesh-free  [5.00 s]
+      generate_content openai/mesh-free  [4.63 s]
+
+=== 3. prompts in traces: with ADK's defaults, do any spans hold the customer's words?
+0 of 76 spans hold '100 GBP' in their attributes:
+
+=== 4. the same with content capture switched on (CAPTURE_CONTENT=SPAN_ONLY): a bank must decide what it keeps
+   [23.3 s, HTTP 200, Ask Fern model calls: 2]
+3 of 75 spans hold '100 GBP' in their attributes:
+  2 x generate_content openai/mesh-free
+  1 x execute_tool fx_agent
+(Ask Fern back to the default: no content in spans)
+# exit code 0

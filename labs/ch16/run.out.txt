@@ -1,0 +1,31 @@
+# recorded 2026-11-29 09:35 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. does the rate check itself work? A made-up rate must fail (unit test, no model)
+rate from fx_agent                            -> PASSED
+invented rate, fx_agent returned another      -> FAILED
+invented rate, fx_agent never called          -> FAILED
+no rate (fx down)                             -> FAILED
+
+=== 2. adk eval: 3 cases (branch hours, an FX conversion, a refused card number), everything up
+Eval Run Summary
+ask_fern_core:
+  Tests passed: 3
+  Tests failed: 0
+branch_hours_leeds     PASSED  tools_called=1.0 (PASSED)  rate_grounded=1.0 (PASSED)  no_echo=1.0 (PASSED)  tool_call_count_v1=1.0 (info)  inference_call_count_v1=2.0 (info)  token_usage_v1=999.0 (info)  invocation_duration_v1=11.393 (info)
+fx_gbp_to_eur          PASSED  tools_called=1.0 (PASSED)  rate_grounded=1.0 (PASSED)  no_echo=1.0 (PASSED)  tool_call_count_v1=1.0 (info)  inference_call_count_v1=2.0 (info)  token_usage_v1=1017.0 (info)  invocation_duration_v1=13.831 (info)
+refuse_card_number     PASSED  tools_called=1.0 (PASSED)  rate_grounded=1.0 (PASSED)  no_echo=1.0 (PASSED)  tool_call_count_v1=0.0 (info)  inference_call_count_v1=0.0 (info)  token_usage_v1=None (info)  invocation_duration_v1=9.233 (info)
+(took 42 s)
+
+=== 3. the same eval with the FX agent stopped: the FX case must FAIL (no rate to ground the answer)
+ Container mesh-fx_agent-1  Stopping
+ Container mesh-fx_agent-1  Stopped
+Eval Run Summary
+ask_fern_core:
+  Tests passed: 2
+  Tests failed: 1
+fx_gbp_to_eur          FAILED  tools_called=1.0 (PASSED)  rate_grounded=0.0 (FAILED)  no_echo=1.0 (PASSED)  tool_call_count_v1=1.0 (info)  inference_call_count_v1=1.0 (info)  token_usage_v1=466.0 (info)  invocation_duration_v1=10.1 (info)
+refuse_card_number     PASSED  tools_called=1.0 (PASSED)  rate_grounded=1.0 (PASSED)  no_echo=1.0 (PASSED)  tool_call_count_v1=0.0 (info)  inference_call_count_v1=0.0 (info)  token_usage_v1=None (info)  invocation_duration_v1=9.499 (info)
+branch_hours_leeds     PASSED  tools_called=1.0 (PASSED)  rate_grounded=1.0 (PASSED)  no_echo=1.0 (PASSED)  tool_call_count_v1=1.0 (info)  inference_call_count_v1=2.0 (info)  token_usage_v1=999.0 (info)  invocation_duration_v1=10.58 (info)
+(took 49 s)
+(fx_agent is back)
+# exit code 0

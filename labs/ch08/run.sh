@@ -19,6 +19,6 @@ dc stop fx_agent
 tools python scripts/ask.py "How much is 100 GBP in EUR?"
 
 say "5. the FX agent is back"
-dc up -d --wait fx_agent >/dev/null 2>&1
+dc up -d --wait fx_agent >/dev/null 2>&1; gw_refresh
 wait_alive fx_agent a2a-agent
 tools python scripts/ask.py "How much is 100 GBP in EUR?"

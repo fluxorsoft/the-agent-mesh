@@ -14,11 +14,16 @@ KEY = re.search(r"LITELLM_KEY=(\S+)", pathlib.Path("local/secrets/ask_fern.env")
 Q = ("A customer asks: is it cheaper to send 500 pounds abroad in the app or at the branch? "
      "Answer in two sentences for a bank help page.")
 for label, extra in (("default", {}), ("reasoning_effort=medium", {"reasoning_effort": "medium"})):
-    t0 = time.perf_counter()
-    r = httpx.post("http://litellm:4000/v1/chat/completions", timeout=120,
-                   headers={"Authorization": f"Bearer {KEY}"},
-                   json={"model": "mesh-free-only", "messages": [{"role": "user", "content": Q}], **extra})
-    secs = time.perf_counter() - t0
+    for attempt in range(3):  # the free tier sometimes answers 503 "high demand": wait and try again
+        t0 = time.perf_counter()
+        r = httpx.post("http://litellm:4000/v1/chat/completions", timeout=120,
+                       headers={"Authorization": f"Bearer {KEY}"},
+                       json={"model": "mesh-free-only", "messages": [{"role": "user", "content": Q}], **extra})
+        secs = time.perf_counter() - t0
+        if r.status_code != 503:
+            break
+        print(f"{label:24} HTTP 503 (the model is busy), trying again in 5 s")
+        time.sleep(5)
     if r.status_code != 200:
         print(f"{label:24} HTTP {r.status_code}: {r.text[:160]}")
         continue

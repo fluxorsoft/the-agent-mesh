@@ -1,0 +1,152 @@
+# recorded 2026-11-29 10:27 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. preflight (full profile)
+preflight for the full profile on Linux x86_64
+OK    docker 29.1.3 is running
+OK    docker compose 2.40.3
+OK    docker buildx 0.30.1
+OK    memory Docker can use: 31.3 GiB (need 6)
+OK    CPUs for Docker: 8
+OK    images already built; free disk here: 21 GB
+OK    port 8000 is the mesh's own
+OK    port 4000 is the mesh's own
+OK    port 6006 is the mesh's own
+OK    port 15000 is the mesh's own
+OK    port 3001 is the mesh's own
+OK    port 3002 is the mesh's own
+OK    port 8060 is the mesh's own
+OK    port 8070 is the mesh's own
+OK    Gemini API key present (local/secrets/aistudio.env; not printed)
+OK    internet: https://api.frankfurter.dev/v1/latest answers (200)
+OK    internet: https://generativelanguage.googleapis.com/ answers (404)
+OK    internet: https://registry.ollama.ai/ answers (404)
+preflight: ready
+
+=== 2. start the full profile
+model alias: mesh-free (mesh-free = Gemini free tier with fallbacks, mesh-local = Ollama only)
+profile: full
+images ready in 1 s
+platform up in 4 s
+ollama model ready in 1 s
+team customer-help: exists
+team treasury: exists
+key ask-fern: exists (team customer-help)
+key fx-agent: exists (team treasury)
+key looping-agent: exists (team customer-help)
+up in 21 s (full profile).
+SERVICE        IMAGE                                      STATUS
+agentgateway   ghcr.io/agentgateway/agentgateway:v1.7.0   Up 6 seconds
+ask_fern       fernhollow/mesh:1.0                        Up 7 seconds (health: starting)
+fx_agent       fernhollow/mesh:1.0                        Up 7 seconds (health: starting)
+fx_rates_mcp   fernhollow/mesh:1.0                        Up 17 seconds (healthy)
+guard          fernhollow/guard:1.0                       Up 17 seconds (healthy)
+litellm        ghcr.io/berriai/litellm:v1.111.0           Up About an hour
+ollama         ollama/ollama:0.40.15                      Up About an hour
+phoenix        arizephoenix/phoenix:version-21.2.1        Up 6 minutes
+postgres       postgres:16.11                             Up About an hour (healthy)
+registry       fernhollow/mesh:1.0                        Up 17 seconds (healthy)
+
+=== 3. memory while Ask Fern answers an FX question (full profile, Gemini answers)
+A: The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP converts to 119.75 EUR.
+   [40.4 s, HTTP 200, Ask Fern model calls: 2]
+total             3039 MiB (3.0 GiB)
+litellm           1067 MiB
+guard              476 MiB
+phoenix            458 MiB
+fx_agent           331 MiB
+ask_fern           330 MiB
+ollama             152 MiB
+fx_rates_mcp        96 MiB
+postgres            70 MiB
+registry            44 MiB
+agentgateway        16 MiB
+
+=== 3b. the same with the agents on Ollama (no key, or offline): the model now loads on this machine
+A: 100 GBP is approximately 119.75 EUR.
+   [74.9 s, HTTP 200, Ask Fern model calls: 2]
+total             3436 MiB (3.4 GiB)
+litellm           1066 MiB
+ollama             538 MiB
+guard              472 MiB
+phoenix            458 MiB
+fx_agent           342 MiB
+ask_fern           334 MiB
+fx_rates_mcp        95 MiB
+postgres            70 MiB
+registry            46 MiB
+agentgateway        16 MiB
+(the same again, model warm: docker stats counts the model's memory-mapped file only once it is in use)
+A: On 2026-11-27, 200 GBP is approximately 262.44 USD.
+   [20.5 s, HTTP 200, Ask Fern model calls: 2]
+total             5408 MiB (5.3 GiB)
+ollama            2518 MiB
+litellm           1066 MiB
+guard              471 MiB
+phoenix            457 MiB
+fx_agent           335 MiB
+ask_fern           332 MiB
+fx_rates_mcp        96 MiB
+postgres            70 MiB
+registry            45 MiB
+agentgateway        17 MiB
+
+=== 4. switch to the small profile (no Phoenix, no LLM Guard)
+profile: small
+up in 24 s (small profile).
+SERVICE        STATUS
+agentgateway   Up 6 seconds
+ask_fern       Up 7 seconds (health: starting)
+fx_agent       Up 7 seconds (health: starting)
+fx_rates_mcp   Up 20 seconds (healthy)
+guard          Up 20 seconds (healthy)
+litellm        Up About an hour
+ollama         Up About an hour
+postgres       Up About an hour (healthy)
+registry       Up 20 seconds (healthy)
+
+=== 5. memory while Ask Fern answers an FX question (small profile, Gemini answers)
+A: Based on the ECB reference rate for 2026-11-27:
+   [26.5 s, HTTP 200, Ask Fern model calls: 2]
+total             2341 MiB (2.3 GiB)
+litellm           1066 MiB
+ask_fern           329 MiB
+fx_agent           328 MiB
+guard              244 MiB
+ollama             152 MiB
+fx_rates_mcp        91 MiB
+postgres            70 MiB
+registry            45 MiB
+agentgateway        16 MiB
+
+=== 5b. small profile with the agents on Ollama: the worst case for an 8 GB laptop
+A: The rate for converting GBP to EUR on 2026-11-27 is 1.1975, resulting in 119.75 EUR for your 100 GBP.
+   [77.3 s, HTTP 200, Ask Fern model calls: 2]
+total             4697 MiB (4.6 GiB)
+ollama            2501 MiB
+litellm           1067 MiB
+fx_agent           333 MiB
+ask_fern           331 MiB
+guard              244 MiB
+fx_rates_mcp        90 MiB
+postgres            70 MiB
+registry            46 MiB
+agentgateway        15 MiB
+--                   0 MiB
+(the same again, model warm: docker stats counts the model's memory-mapped file only once it is in use)
+A: On 2026-11-27, 200 GBP is approximately 262.44 USD.
+   [20.9 s, HTTP 200, Ask Fern model calls: 2]
+total             4725 MiB (4.6 GiB)
+ollama            2519 MiB
+litellm           1066 MiB
+fx_agent           340 MiB
+ask_fern           331 MiB
+guard              244 MiB
+fx_rates_mcp        94 MiB
+postgres            70 MiB
+registry            45 MiB
+agentgateway        15 MiB
+
+=== 6. back to the full profile for the next chapters
+profile: full
+up in 26 s (full profile).
+# exit code 0

@@ -1,0 +1,51 @@
+# recorded 2026-11-29 09:12 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+
+=== 1. the policy table: each identity against each listener
+caller (JWT sub)   | A2A: GET fx_agent card (:3001)               | MCP: initialize fx_rates_mcp (:3002)
+----------------------------------------------------------------------------------------------------------------
+ask_fern           | 200 card 'fx_agent'                          | 403 authorization failed
+fx_agent           | 403 authorization failed                     | 200 MCP session opened
+intruder           | 403 authorization failed                     | 403 authorization failed
+ask_fern-expired   | 401 authentication failed                    | 401 authentication failed
+none               | 401 authentication failed                    | 401 authentication failed
+
+=== 2. what the gateway logged for those calls (identity, listener, status, reason)
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
+http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=2ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=44ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=5ms
+http.method=POST  http.path=/  http.status=200  jwt.sub=ask_fern  a2a.method=SendStreamingMessage  duration=9668ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
+http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=2ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=3ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=5ms
+http.method=POST  http.path=/mcp  http.status=202  jwt.sub=fx_agent  duration=1ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=51ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
+http.method=POST  http.path=/  http.status=200  jwt.sub=ask_fern  a2a.method=SendStreamingMessage  duration=1366ms
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=200  jwt.sub=ask_fern  duration=2ms
+http.method=POST  http.path=/mcp  http.status=403  jwt.sub=ask_fern  reason=Authorization  error=authorization failed  duration=0ms
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=403  jwt.sub=fx_agent  reason=Authorization  error=authorization failed  duration=0ms
+http.method=POST  http.path=/mcp  http.status=200  jwt.sub=fx_agent  duration=4ms
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
+http.method=POST  http.path=/mcp  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=401  reason=JwtAuth  error=authentication failure: the token is invalid or malformed: Error(ExpiredSignature)  duration=0ms
+http.method=POST  http.path=/mcp  http.status=401  reason=JwtAuth  error=authentication failure: the token is invalid or malformed: Error(ExpiredSignature)  duration=0ms
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=401  reason=JwtAuth  error=authentication failure: no bearer token found  duration=0ms
+http.method=POST  http.path=/mcp  http.status=401  reason=JwtAuth  error=authentication failure: no bearer token found  duration=0ms
+
+=== 3. Ask Fern started with the wrong identity (the FX agent's token): what the customer sees
+Q: How much is 100 GBP in EUR?
+   call fx_agent({"request": "Convert 100 GBP to EUR"})
+     <- fx_agent: {"result": "FX_UNAVAILABLE"}
+A: Sorry, our exchange-rate service is not available right now, so I can't give you a rate. Please try again later, or check the rates in the app.
+   [0.9 s, HTTP 200, Ask Fern model calls: 1]
+http.method=GET  http.path=/.well-known/agent-card.json  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
+http.method=POST  http.path=/mcp  http.status=403  jwt.sub=intruder  reason=Authorization  error=authorization failed  duration=0ms
+http.method=POST  http.path=/  http.status=403  jwt.sub=fx_agent  reason=Authorization  error=authorization failed  duration=0ms
+(Ask Fern's own token is back)
+
+=== 4. a gateway only protects what cannot go around it: inside this Compose network the FX agent's port answers anyone
+direct to fx-agent:8081 with no token -> HTTP 200
+(in production a network policy allows only the gateway to reach the agents; see the chapter)
+# exit code 0

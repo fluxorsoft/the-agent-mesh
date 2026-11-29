@@ -20,6 +20,6 @@ dc stop fx_agent
 t=$(now)
 dc exec -T ask_fern "${EVAL[@]}" 2>&1 | summary || true
 echo "(took $(( $(now) - t )) s)"
-dc up -d --wait fx_agent >/dev/null 2>&1
+dc up -d --wait fx_agent >/dev/null 2>&1; gw_refresh
 wait_alive fx_agent a2a-agent
 echo "(fx_agent is back)"

@@ -1,0 +1,35 @@
+# recorded 2026-11-29 09:10 UTC on a VM: Ubuntu 24.04, 8 vCPU, 32 GB, Docker 29.1.3; model mesh-free (Gemini API free tier)
+a2a-cli 0.5.0 ready: /home/mesh/the-agent-mesh/.tools/a2a (checksum verified)
+
+=== 1. the FX agent's card, through the gateway, as ask_fern
+Name:         fx_agent
+Description:  Fernhollow Treasury FX agent: live ECB exchange rates and currency conversions.
+Version:      0.0.1
+Interfaces:
+  JSONRPC (A2A v1.0)     https://localhost:3001/
+Streaming:    true
+Skills:
+  fx_agent             model
+  fx_agent-get_exchange_rate get_exchange_rate
+
+=== 2. send it a message (A2A JSON-RPC): the task, the MCP tool call and the answer
+Task:     883e0901-a709-492d-b876-0f481805bd35
+Context:  f1105d86-e17c-404d-9780-777d3e152288
+Status:   completed (2026-11-29T09:10:11Z)
+Artifacts:
+  [ef12876f-59e8-4ec8-afb6-dd7a76855e41] The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP is converted to 119.75 EUR.
+History:
+  [user] How much is 100 GBP in EUR?
+  [agent] {"args":{"amount":100,"currency_from":"GBP","currency_to":"EUR"},"id":"call_2580929981771827754","name":"get_exchange_rate"}
+  [agent] {"id":"call_2580929981771827754","name":"get_exchange_rate","response":{"content":[{"text":"{\"base\":\"GBP\",\"to\":\"EUR\",\"date\":\"2026-11-27\",\"rate\":1.1975,\"amount\":100.0,\"converted\":119.75}","type":"text"}],"isError":false,"structuredContent":{"amount":100,"base":"GBP","converted":119.75,"date":"2026-11-27","rate":1.1975,"to":"EUR"}}}
+  [agent] The exchange rate for GBP to EUR on 2026-11-27 is 1.1975, and 100.0 GBP is converted to 119.75 EUR.
+(took 11 s)
+
+=== 3. the same without a token: the gateway refuses (401)
+Error: failed to resolve agent card: card request failed, status: 401 Unauthorized
+hint: pass or check credentials (--auth, --svc-param or --credential-helper); if the agent uses OAuth, run `a2a auth login` and retry with --oauth auto
+
+=== 4. ADK refuses plain http to a remote agent that is not on loopback; https with the token works
+http://agentgateway:3001     -> error: Failed to initialize remote A2A agent: Failed to initialize remote A2A agent fx_agent: Agent card URL must use https, or http on a loopback host: http://agentgateway:3001/.well-known/agent-card.json
+https://agentgateway:3001    -> The exchange rate for 1 GBP to EUR on 2026-11-27 is 1.1975, and the converted amount is 1.2.
+# exit code 0

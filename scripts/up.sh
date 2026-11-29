@@ -19,6 +19,8 @@ for arg in "$@"; do
 done
 cd "$REPO/local"
 T0=$(now)
+LOG="$REPO/local/up.log"; : > "$LOG"
+quiet() { "$@" >> "$LOG" 2>&1 || { tail -40 "$LOG"; echo "failed: $* (full log: local/up.log)" >&2; exit 1; }; }
 mkdir -p secrets/ma secrets/id secrets/gateway secrets/trust secrets/signing
 
 rand() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32; }
@@ -57,20 +59,21 @@ else
 fi
 
 echo "building images (first time: about 5 minutes) ..."
-t=$(now); dc build -q; echo "images ready in $(( $(now) - t )) s"
+t=$(now); quiet dc build -q; echo "images ready in $(( $(now) - t )) s"
 tools_w python scripts/make_tokens.py --out local/secrets
 chmod -R a+rX secrets/id secrets/gateway secrets/trust   # the containers run as their own users
 
 PLATFORM="postgres litellm ollama registry guard agentgateway fx_rates_mcp"
 [ "$PROFILE" = full ] && PLATFORM="$PLATFORM phoenix"
-t=$(now); dc up -d $PLATFORM; dc up -d --force-recreate agentgateway >/dev/null 2>&1
+t=$(now); quiet dc up -d $PLATFORM; quiet dc up -d --force-recreate agentgateway
 [ "$PROFILE" = small ] && dc rm -sf phoenix >/dev/null 2>&1 || true
 echo "platform up in $(( $(now) - t )) s"
 t=$(now)
-for m in ${OLLAMA_MODELS:-qwen2.5:3b}; do dc exec -T ollama ollama pull "$m" >/dev/null; done
+for m in ${OLLAMA_MODELS:-qwen2.5:3b}; do quiet dc exec -T ollama ollama pull "$m"; done
 echo "ollama model ready in $(( $(now) - t )) s"
 tools_w python scripts/litellm_setup.py local/secrets
-dc up -d fx_agent ask_fern
+quiet dc up -d fx_agent ask_fern
+quiet dc restart agentgateway   # it keeps backend addresses once resolved; the agents may have new ones
 ASK_PORT=$(getenv ASK_FERN_PORT); ASK_PORT=${ASK_PORT:-8000}
 printf 'waiting for Ask Fern '
 for _ in $(seq 1 90); do

@@ -1,0 +1,62 @@
+# recorded 2026-11-29 10:41 UTC on the lab VM: the small profile with every container capped at 6 GiB, no swap
+# how: /etc/systemd/system/mesh6g.slice (MemoryMax=6G, MemorySwapMax=0) and /etc/docker/daemon.json {"cgroup-parent": "mesh6g.slice"}
+
+=== 1. cap Docker at 6 GiB (systemd slice as the cgroup parent of every container)
+MemoryMax=6442450944
+MemorySwapMax=0
+slice memory.max: 6442450944 bytes, memory.swap.max: 0
+
+=== 2. start the small profile under the cap
+ Network mesh_default  Creating
+ Network mesh_default  Created
+profile: small
+up in 55 s (small profile).
+containers in the slice: 9
+
+=== 3. the agents on Ollama (no key or offline: the worst case), two FX questions, then a branch question
+Q: How much is 100 GBP in EUR?
+A: 100 GBP is approximately 119.75 EUR.
+   [73.8 s, HTTP 200, Ask Fern model calls: 2]
+   slice now: 4924 MiB, peak so far: 4978 MiB
+Q: How much is 250 GBP in USD?
+A: As of 2026-11-27, 250 GBP is approximately 328.05 USD.
+   [19.7 s, HTTP 200, Ask Fern model calls: 2]
+   slice now: 4944 MiB, peak so far: 4990 MiB
+Q: What time does the Leeds branch open?
+A: The Leeds branch opens from 9:00 AM to 5:00 PM on Monday to Friday, and from 9:00 AM to 12:30 PM on Saturday. They are closed on Sunday.
+   [8.7 s, HTTP 200, Ask Fern model calls: 2]
+   slice now: 4946 MiB, peak so far: 4996 MiB
+
+=== 4. the guard and the gateway under the cap
+text: 'My sort code is 00-00-00 and my account number is 00012345.'
+  presidio       BLOCK  DATE_TIME:0.85, UK_BANK_ACCOUNT:0.55, UK_SORT_CODE:0.65  (13 ms)
+  urls           pass   -  (0 ms)
+  verdict: BLOCK
+caller (JWT sub)   | A2A: GET fx_agent card (:3001)               | MCP: initialize fx_rates_mcp (:3002)
+----------------------------------------------------------------------------------------------------------------
+ask_fern           | 200 card 'fx_agent'                          | 403 authorization failed
+fx_agent           | 403 authorization failed                     | 200 MCP session opened
+intruder           | 403 authorization failed                     | 403 authorization failed
+ask_fern-expired   | 401 authentication failed                    | 401 authentication failed
+none               | 401 authentication failed                    | 401 authentication failed
+
+=== 5. what the cap saw
+agentgateway 14.24MiB / 256MiB
+ask_fern 331.2MiB / 1GiB
+fx_agent 333.2MiB / 768MiB
+fx_rates_mcp 92.57MiB / 256MiB
+guard 244.1MiB / 1GiB
+litellm 994.7MiB / 1.5GiB
+ollama 2.425GiB / 4GiB
+postgres 35.71MiB / 256MiB
+registry 45.42MiB / 192MiB
+slice peak: 4996 MiB of 6144 MiB
+slice memory.events: low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+containers killed for memory (OOMKilled): 0
+
+=== 6. remove the cap and go back to the full profile
+cap removed
+ Network mesh_default  Creating
+ Network mesh_default  Created
+profile: full
+up in 52 s (full profile).

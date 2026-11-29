@@ -40,10 +40,11 @@ for i in range(1, a.n + 1):
             msg = json.dumps(r.json())
         except Exception:
             msg = r.text
-        reason = re.search(r"(GenerateRequestsPerMinute[\w-]*|Rate limit exceeded[^.\"]*|RESOURCE_EXHAUSTED|"
-                           r"high demand|not found[^\"]{0,60}|Limit type: \w+)", msg)
+        reason = (re.search(r"(GenerateRequestsPer[\w-]+)", msg)
+                  or re.search(r"(Rate limit exceeded[^.\"]*|RESOURCE_EXHAUSTED|high demand|not found[^\"]{0,60})", msg))
         retry = re.search(r'retryDelay[\\"]*: ?[\\"]*(\d+s)', msg)
-        line = (f"{i:3}  {r.status_code}  {reason.group(1) if reason else msg[:120]}"
+        line = (f"{i:3}  {r.status_code}  {'RESOURCE_EXHAUSTED ' if 'RESOURCE_EXHAUSTED' in msg and reason and 'Generate' in reason.group(1) else ''}"
+                f"{reason.group(1) if reason else msg[:120]}"
                 f"{'  retry in ' + retry.group(1) if retry else ''}  {ms:6.0f} ms")
         summary[f"HTTP {r.status_code}"] = summary.get(f"HTTP {r.status_code}", 0) + 1
     print(line, flush=True)

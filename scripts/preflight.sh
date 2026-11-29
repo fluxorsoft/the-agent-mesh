@@ -22,7 +22,7 @@ else fail "docker compose v2.20 or later is needed (found: ${CV:-none})"; fi
 if docker buildx version >/dev/null 2>&1; then ok "docker buildx $(docker buildx version | awk '{print $2}')"
 else warn "docker buildx is missing: builds fall back to the legacy builder (works, slower). Linux: apt-get install docker-buildx"; fi
 
-NEED=$([ $SMALL = 1 ] && echo 4.5 || echo 6)
+NEED=$([ $SMALL = 1 ] && echo 5.5 || echo 6)
 MEM=$(docker info -f '{{.MemTotal}}' 2>/dev/null || echo 0)
 MEMG=$(awk -v m="$MEM" 'BEGIN{printf "%.1f", m/1073741824}')
 if awk -v m="$MEMG" -v n="$NEED" 'BEGIN{exit !(m+0.2 >= n)}'; then ok "memory Docker can use: $MEMG GiB (need $NEED)"
@@ -31,11 +31,12 @@ CPUS=$(docker info -f '{{.NCPU}}' 2>/dev/null || echo 0)
 if [ "$CPUS" -ge 4 ]; then ok "CPUs for Docker: $CPUS"; else warn "CPUs for Docker: $CPUS (4 or more recommended; Ollama answers will be slow)"; fi
 
 FREE=$(df -Pk "$REPO" | awk 'NR==2{printf "%d", $4/1048576}')
-if [ "$FREE" -ge 30 ]; then ok "free disk here: $FREE GB (need 30)"; else warn "free disk here: $FREE GB; the images, model and volumes take about 30 GB (Docker Desktop keeps them in its own disk image)"; fi
+if docker image inspect fernhollow/mesh:1.0 fernhollow/guard:1.0 >/dev/null 2>&1; then ok "images already built; free disk here: $FREE GB"
+elif [ "$FREE" -ge 30 ]; then ok "free disk here: $FREE GB (need 30)"; else warn "free disk here: $FREE GB; the images, model and volumes take about 30 GB (Docker Desktop keeps them in its own disk image)"; fi
 
 for p in 8000 4000 6006 15000 3001 3002 8060 8070; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
-    if docker ps --format '{{.Ports}}' 2>/dev/null | grep -q "127.0.0.1:$p->"; then ok "port $p is the mesh's own"
+    if [ -n "$(docker ps -q --filter "publish=$p" --filter "label=com.docker.compose.project=mesh" 2>/dev/null)" ]; then ok "port $p is the mesh's own"
     else fail "port $p on 127.0.0.1 is taken by another program (set another in local/.env, see docker-compose.yml)"; fi
   else ok "port $p is free"; fi
 done
