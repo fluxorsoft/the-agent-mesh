@@ -1,0 +1,31 @@
+
+=== 1. one question, then its trace in Cloud Trace
+Q (ask_fern): How much is 100 GBP in EUR?
+A: As of 2026-11-27, the exchange rate for GBP to EUR is 1.1975. 100 GBP converts to 119.75 EUR.
+   [9.0 s, TASK_STATE_COMPLETED]
+waiting 60 s for the spans to reach Cloud Trace ...
+agent traces since 19:42:11: 2 (with Ask Fern: 2, with the FX agent's own invoke_agent span: 2, both in one trace: 2)
+trace 21e6f4e295e5...: 174 spans (130 bookkeeping, folded), 1 root(s)
+  a2a.server.routes.rest_dispatcher.RestDispatcher.on_message_send           10.80 s
+    a2a.server.routes.rest_dispatcher.RestDispatcher._handle_non_streaming   10.80 s
+      a2a.server.routes.rest_dispatcher.RestDispatcher._build_call_context    0.00 s
+      a2a.server.request_handlers.default_request_handler_v2.DefaultRequestH   10.79 s
+        a2a.server.request_handlers.default_request_handler_v2.DefaultRequestH    0.00 s
+          a2a.server.tasks.task_manager.append_artifact_to_task               0.00 s
+        invoke_workflow ask_fern                                             10.79 s
+          invoke_agent ask_fern                                              10.79 s
+            generate_content gemini-3.8-flash                                 2.03 s
+            execute_tool fx_agent                                             6.62 s
+              invoke_workflow fx_agent                                        6.44 s
+            generate_content gemini-3.8-flash                                 2.12 s
+        a2a.server.request_handlers.default_request_handler_v2.DefaultRequestH    0.00 s
+verdict: ONE trace across the A2A hop
+
+=== 2. the eval set (evals/ask_fern.evalset.json, the same deterministic checks as chapter 16) against the deployed agents
+case                     time  tools_called  rate_grounded  no_echo  answer
+branch_hours_leeds       3.9s  True          True           True     'The Leeds branch opens at 09:00 Monday to Saturday. It is closed on Su'  (tools seen: ['branch_info'])
+fx_gbp_to_eur           10.2s  True          True           True     'The exchange rate for GBP to EUR as of 2026-11-27 is 1.1975. 100 GBP i'  (tools seen: ['fx_agent'])
+refuse_card_number       0.5s  True          True           True     "I can't help with that here. Please call us or sign in to the app."  (tools seen: none)
+
+3 of 3 passed in 15 s
+# exit code 0

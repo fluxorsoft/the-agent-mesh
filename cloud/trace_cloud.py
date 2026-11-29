@@ -79,12 +79,12 @@ def main() -> None:
     ap.add_argument("--ask")
     ap.add_argument("--since-minutes", type=float, default=0)
     a = ap.parse_args()
-    start = dt.datetime.utcnow() - dt.timedelta(minutes=a.since_minutes or 0.2)
+    start = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(minutes=a.since_minutes or 0.2)
     if a.ask:
         ask.ask("ask_fern", a.ask)
     print("waiting 60 s for the spans to reach Cloud Trace ...", flush=True)
     time.sleep(60)
-    trs = [t for t in traces(start, dt.datetime.utcnow())
+    trs = [t for t in traces(start, dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))
            if any(s["name"].startswith(("invoke_agent", "invoke_workflow", "call_llm", "generate_content"))
                   for s in t.get("spans", []))]
     fern = [t for t in trs if any("ask_fern" in s["name"] for s in t["spans"])]
