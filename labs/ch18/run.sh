@@ -17,7 +17,7 @@ tools_w python scripts/thinking.py
 
 say "3. the free tier's limit, observed: requests in a burst on mesh-free-only (no fallback)"
 sleep 65
-tools_w python scripts/burst.py --alias mesh-free-only --key ask_fern --n 32
+tools_w python scripts/burst.py --alias mesh-free-only --key ask_fern --n 24
 
 say "4. the budgets on the keys (LiteLLM refuses a key's calls once its max budget is spent)"
 tools python scripts/litellm_keys.py
