@@ -1,0 +1,17 @@
+# Secrets and local state: never commit
+local/.env
+local/.env.tmp
+local/secrets/
+*.jwt
+*.pem
+*.key
+aistudio.env
+
+# Downloaded tools and Python caches
+.tools/
+__pycache__/
+*.pyc
+.adk/
+
+# Your own lab runs (the recorded ones are labs/chNN/*.out.txt)
+my-*.txt

@@ -1,0 +1,12 @@
+Copyright 2026 Fluxor Software Limited
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The labs for "The Agent Mesh". Fernhollow Bank, Ask Fern and every name, number and address in the labs are
+invented. Card, sort code and account numbers are published test values or obviously fake; email addresses use
+example.com.
+
+The container images named in local/docker-compose.yml (Ollama, LiteLLM, Arize Phoenix, PostgreSQL, agentgateway,
+Python) and the Python packages in local/images/ are not copied into this repository: they are pulled from their
+own projects at the pinned versions and keep their own licences. The exchange rates come from the free
+frankfurter API over the European Central Bank's reference rates.

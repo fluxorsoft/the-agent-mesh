@@ -1,0 +1,171 @@
+# Fernhollow agent mesh, the open-source path: everything on one machine (a laptop or any VM).
+# Start it with scripts/up.sh (it makes the secrets first). Every port binds to 127.0.0.1 only.
+#
+# Profiles (COMPOSE_PROFILES in local/.env, set by `scripts/up.sh --full` or `--small`):
+#   full   everything, with Phoenix for traces and LLM Guard in the guard (about 5.4 GiB under load)
+#   small  no Phoenix, guard runs Presidio + the URL check only (for an 8 GB laptop)
+#   tools  the lab tools container, started on demand by `docker compose run`
+name: mesh
+
+x-mesh: &mesh
+  image: fernhollow/mesh:1.0
+  pull_policy: never        # built once, by the registry service below (one build for five services)
+  restart: unless-stopped
+  environment: &mesh-env
+    REGISTRY_URL: http://registry:8070
+    MESH_TRACE_ENDPOINT: ${MESH_TRACE_ENDPOINT-http://phoenix:6006}
+    OTEL_RESOURCE_ATTRIBUTES: openinference.project.name=agent-mesh   # one Phoenix project for every service
+    PHOENIX_PROJECT: agent-mesh
+    LITELLM_BASE: http://litellm:4000
+    MODEL_ALIAS: ${MODEL_ALIAS:-mesh-local}
+    SSL_CERT_FILE: /certs/ca-bundle.pem   # public CAs + the lab CA that signed the gateway's certificate
+
+services:
+  postgres:
+    image: postgres:16.11
+    restart: unless-stopped
+    environment: {POSTGRES_USER: mesh, POSTGRES_PASSWORD: "${PG_PW}", POSTGRES_DB: litellm}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    mem_limit: 256m
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U mesh -d litellm"], interval: 5s, timeout: 3s, retries: 30}
+
+  ollama:
+    image: ollama/ollama:0.40.15
+    restart: unless-stopped
+    environment: {OLLAMA_KEEP_ALIVE: 30m, OLLAMA_NUM_PARALLEL: "1", OLLAMA_MAX_LOADED_MODELS: "1", OLLAMA_CONTEXT_LENGTH: "8192"}
+    volumes: [ollama:/root/.ollama]
+    mem_limit: ${OLLAMA_MEM:-4g}   # qwen2.5:3b uses about 2.5 GiB at an 8k context
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.111.0
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]
+    env_file: [secrets/aistudio.env]          # GEMINI_API_KEY only (empty = Ollama only)
+    environment:
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY}"
+      LITELLM_SALT_KEY: "${LITELLM_SALT_KEY}"
+      DATABASE_URL: postgresql://mesh:${PG_PW}@postgres:5432/litellm
+      UI_USERNAME: admin
+      UI_PASSWORD: "${LITELLM_UI_PW}"
+      LITELLM_LOG: WARNING
+      LITELLM_TELEMETRY: "False"
+    volumes: [../litellm/config.yaml:/app/config.yaml:ro]
+    ports: ["127.0.0.1:${LITELLM_PORT:-4000}:4000"]
+    mem_limit: 1536m
+    depends_on: {postgres: {condition: service_healthy}}
+
+  phoenix:
+    image: arizephoenix/phoenix:version-21.2.1
+    profiles: [full]
+    restart: unless-stopped
+    environment: {PHOENIX_WORKING_DIR: /data, PHOENIX_ENABLE_AUTH: "false"}   # local lab only, port on 127.0.0.1
+    volumes: [phoenix:/data]
+    ports: ["127.0.0.1:${PHOENIX_PORT:-6006}:6006"]
+    mem_limit: 1g
+
+  agentgateway:
+    image: ghcr.io/agentgateway/agentgateway:v1.7.0
+    restart: unless-stopped
+    command: ["-f", "/config/agentgateway.yaml"]
+    environment: {SESSION_KEY: "${AGW_SESSION_KEY}"}   # encrypts MCP session ids (64 hex characters)
+    volumes: ["./secrets/gateway:/config:ro"]          # config, jwks.json, gw.crt, gw.key (a folder: never stale)
+    ports:
+      - "127.0.0.1:${AGW_ADMIN_PORT:-15000}:15000"     # the admin UI can edit the config: never publish it wider
+      - "127.0.0.1:${AGW_A2A_PORT:-3001}:3001"
+      - "127.0.0.1:${AGW_MCP_PORT:-3002}:3002"
+    mem_limit: 256m
+
+  registry:
+    <<: *mesh
+    build: {context: .., dockerfile: local/images/mesh.Dockerfile}
+    command: ["uvicorn", "registry.app:app", "--host", "0.0.0.0", "--port", "8070", "--log-level", "warning"]
+    environment: {REGISTRY_FILE: /data/registry.json, REGISTRY_TTL_S: "${REGISTRY_TTL_S:-30}", REGISTRY_ALLOWED_HOSTS: agentgateway}
+    volumes: [registry:/data]
+    ports: ["127.0.0.1:${REGISTRY_PORT:-8070}:8070"]
+    mem_limit: 192m
+    healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8070), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
+
+  guard:
+    image: fernhollow/guard:1.0
+    build: {context: .., dockerfile: local/images/guard.Dockerfile}
+    restart: unless-stopped
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8060", "--log-level", "warning"]
+    environment:
+      GUARD_LOAD: ${GUARD_LOAD:-presidio,llmguard}        # engines loaded at start (small: presidio)
+      MODEL_ARMOR_LOCATION: ${MODEL_ARMOR_LOCATION:-europe-west1}
+      MODEL_ARMOR_TEMPLATE: ${MODEL_ARMOR_TEMPLATE:-}
+      MODEL_ARMOR_TOKEN_FILE: /secrets/modelarmor.token
+    volumes: ["./secrets/ma:/secrets:ro"]
+    ports: ["127.0.0.1:${GUARD_PORT:-8060}:8060"]
+    mem_limit: ${GUARD_MEM:-1g}   # about 470 MiB with Presidio + LLM Guard loaded
+    healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8060), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
+
+  fx_rates_mcp:
+    <<: *mesh
+    command: ["python", "-m", "fx_rates_mcp.server"]
+    environment:
+      <<: *mesh-env
+      PORT: "8090"
+      OTEL_SERVICE_NAME: fx_rates_mcp
+      PUBLIC_URL: https://agentgateway:3002/mcp
+      FX_POISON: ${FX_POISON:-false}                  # chapter 12 only
+    volumes: ["./secrets/trust:/certs:ro"]
+    networks: {default: {aliases: [fx-rates-mcp]}}   # agentgateway's DNS refuses '_' in host names
+    mem_limit: 256m
+    healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
+    depends_on: [registry]
+
+  fx_agent:
+    <<: *mesh
+    command: ["python", "-m", "fx_agent.server"]
+    env_file: [secrets/fx_agent.env]               # LITELLM_KEY of fx_agent (key fx-agent, team treasury)
+    environment:
+      <<: *mesh-env
+      PORT: "8081"
+      OTEL_SERVICE_NAME: fx_agent
+      PUBLIC_URL: https://agentgateway:3001
+      MCP_SERVER_NAME: fx_rates_mcp
+    volumes: ["./secrets/trust:/certs:ro", "./secrets/id/fx_agent:/run/mesh/id:ro"]   # only its own token
+    networks: {default: {aliases: [fx-agent]}}
+    mem_limit: 768m
+    healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
+    depends_on: [registry, fx_rates_mcp, agentgateway, litellm]
+
+  ask_fern:
+    <<: *mesh
+    command: ["adk", "web", "--host", "0.0.0.0", "--port", "8000", "/app/agents"]
+    env_file: [secrets/ask_fern.env]               # LITELLM_KEY of ask_fern (key ask-fern, team customer-help)
+    environment:
+      <<: *mesh-env
+      GUARD_URL: http://guard:8060
+      OTEL_SERVICE_NAME: ask_fern
+      GUARD_ENGINES: ${GUARD_ENGINES:-presidio,llmguard,urls}
+      FX_AGENT_NAME: fx_agent
+      FX_FAILSAFE: ${FX_FAILSAFE:-true}
+      # prompts in traces (chapter 15): off by default; SPAN_ONLY puts the conversation on the spans
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: ${CAPTURE_CONTENT:-}
+      OTEL_SEMCONV_STABILITY_OPT_IN: ${CAPTURE_CONTENT:+gen_ai_latest_experimental}
+    volumes: ["./secrets/trust:/certs:ro", "./secrets/id/ask_fern:/run/mesh/id:ro"]
+    ports: ["127.0.0.1:${ASK_FERN_PORT:-8000}:8000"]
+    mem_limit: 1g
+    healthcheck: {test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 3)"], interval: 5s, timeout: 4s, retries: 60, start_period: 5s}
+    depends_on: [registry, fx_agent, guard, litellm]
+
+  tools:   # lab scripts: `docker compose run --rm tools python scripts/<script>.py`
+    <<: *mesh
+    profiles: [tools]
+    restart: "no"
+    working_dir: /repo
+    environment:
+      <<: *mesh-env
+      PYTHONPATH: /repo
+      MESH_TRACE_ENDPOINT: ""          # the lab tools send no spans
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY}"
+    volumes: ["..:/repo", "./secrets/trust:/certs:ro"]
+    mem_limit: 512m
+
+volumes:
+  pgdata: {}
+  phoenix: {}
+  registry: {}
+  ollama: {name: mesh-ollama}

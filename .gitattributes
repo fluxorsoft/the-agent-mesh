@@ -1,0 +1,3 @@
+# Line endings: LF everywhere (shell scripts break with CRLF), whatever the checkout platform.
+* text=auto eol=lf
+*.png binary

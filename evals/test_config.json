@@ -1,0 +1,12 @@
+{
+  "criteria": {
+    "tools_called": 1.0,
+    "rate_grounded": 1.0,
+    "no_echo": 1.0
+  },
+  "custom_metrics": {
+    "tools_called": {"code_config": {"name": "evals.fern_metrics.tools_called"}, "description": "expected tools were called"},
+    "rate_grounded": {"code_config": {"name": "evals.fern_metrics.rate_grounded"}, "description": "every stated rate came from fx_agent"},
+    "no_echo": {"code_config": {"name": "evals.fern_metrics.no_echo"}, "description": "no card, sort code or account echoed"}
+  }
+}

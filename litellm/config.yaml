@@ -1,0 +1,49 @@
+# LiteLLM proxy v1.111.0: the AI gateway for the agents' model calls.
+# The agents never name a real model, only an alias. One virtual key per agent (scripts/litellm_setup.py).
+#
+# The model chain for the free path:
+#   mesh-free   = Gemini API free tier, gemini-3.5-flash-lite (fast, tool calls work)
+#     -> on any error (429 quota, 503 busy): mesh-free-2 = gemini-3.1-flash-lite (its own free quota)
+#     -> then mesh-local = Ollama qwen2.5:3b on your CPU (works offline, no key)
+#   mesh-local never falls back to the cloud: a local choice stays local.
+model_list:
+  - model_name: mesh-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: mesh-free-2
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: mesh-local
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: http://ollama:11434
+      keep_alive: 30m
+      num_ctx: 8192
+    model_info:
+      supports_function_calling: true
+  # Lab aliases (chapters 17 and 18)
+  - model_name: mesh-free-only       # the same free model with no fallback: shows the free tier's 429
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: mesh-broken          # a model that does not exist: shows the fallback chain at work
+    litellm_params:
+      model: gemini/gemini-0.0-no-such-model
+      api_key: os.environ/GEMINI_API_KEY
+
+router_settings:
+  fallbacks:
+    - mesh-free: [mesh-free-2, mesh-local]
+    - mesh-free-2: [mesh-local]
+    - mesh-broken: [mesh-free, mesh-free-2, mesh-local]
+  num_retries: 0          # fall back at once instead of retrying the same model
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 300
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL

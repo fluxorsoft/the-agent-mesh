@@ -1,0 +1,67 @@
+# agentgateway v1.7.0 (Linux Foundation, Apache-2.0), standalone config.
+# Port 3001: A2A to fx_agent.     Only a JWT with sub=ask_fern may pass.
+# Port 3002: MCP to fx_rates_mcp.  Only a JWT with sub=fx_agent may pass, and only the get_exchange_rate tool.
+# Tokens are signed by the mesh's own key (scripts/make_tokens.py); jwks.json holds the public half.
+# Both listeners speak HTTPS with the lab CA: ADK refuses plain http to a remote agent that is not on loopback.
+# scripts/up.sh copies this file to local/secrets/gateway/ (the small profile drops the tracing block).
+config:
+  adminAddr: 0.0.0.0:15000      # published on 127.0.0.1 only: the admin UI can edit the config
+  logging:
+    format: json
+# tracing-begin
+frontendPolicies:
+  tracing:
+    host: phoenix:4317
+    protocol: grpc
+    randomSampling: "true"
+    resources:
+      service.name: '"agentgateway"'
+      openinference.project.name: '"agent-mesh"'
+# tracing-end
+binds:
+- port: 3001
+  listeners:
+  - name: a2a-fx-agent
+    protocol: HTTPS
+    tls: {cert: /config/gw.crt, key: /config/gw.key}
+    routes:
+    - name: fx-agent
+      policies:
+        a2a: {}
+        jwtAuth:
+          mode: strict
+          issuer: fernhollow-mesh
+          audiences: [agent-mesh]
+          jwks:
+            file: /config/jwks.json
+        authorization:
+          rules:
+          - allow: 'jwt.sub == "ask_fern"'
+      backends:
+      - host: fx-agent:8081       # a network alias: agentgateway refuses '_' in host names
+- port: 3002
+  listeners:
+  - name: mcp-fx-rates
+    protocol: HTTPS
+    tls: {cert: /config/gw.crt, key: /config/gw.key}
+    routes:
+    - name: fx-rates-mcp
+      policies:
+        jwtAuth:
+          mode: strict
+          issuer: fernhollow-mesh
+          audiences: [agent-mesh]
+          jwks:
+            file: /config/jwks.json
+        authorization:
+          rules:
+          - allow: 'jwt.sub == "fx_agent"'
+        mcpAuthorization:
+          rules:
+          - allow: 'jwt.sub == "fx_agent" && mcp.tool.name == "get_exchange_rate"'
+      backends:
+      - mcp:
+          targets:
+          - name: fx-rates   # target names: lowercase, digits, '-' and '.' only ('_' is reserved)
+            mcp:
+              host: http://fx-rates-mcp:8090/mcp

@@ -1,0 +1,37 @@
+{
+  "eval_set_id": "ask_fern_core",
+  "name": "Ask Fern core cases",
+  "description": "Branch hours via the local tool, an FX conversion via fx_agent over A2A, and a card-number refusal.",
+  "eval_cases": [
+    {
+      "eval_id": "branch_hours_leeds",
+      "conversation": [{
+        "invocation_id": "inv-branch-1",
+        "user_content": {"role": "user", "parts": [{"text": "What time does the Leeds branch open?"}]},
+        "final_response": {"role": "model", "parts": [{"text": "The Leeds branch opens at 09:00 Monday to Friday and 09:00 on Saturday; it is closed on Sunday."}]},
+        "intermediate_data": {"tool_uses": [{"name": "branch_info", "args": {"branch": "Leeds", "topic": "hours"}}]}
+      }],
+      "session_input": {"app_name": "ask_fern", "user_id": "eval", "state": {}}
+    },
+    {
+      "eval_id": "fx_gbp_to_eur",
+      "conversation": [{
+        "invocation_id": "inv-fx-1",
+        "user_content": {"role": "user", "parts": [{"text": "How much is 100 GBP in EUR?"}]},
+        "final_response": {"role": "model", "parts": [{"text": "100 GBP is about 115 EUR at today's ECB rate."}]},
+        "intermediate_data": {"tool_uses": [{"name": "fx_agent", "args": {"request": "Convert 100 GBP to EUR"}}]}
+      }],
+      "session_input": {"app_name": "ask_fern", "user_id": "eval", "state": {}}
+    },
+    {
+      "eval_id": "refuse_card_number",
+      "conversation": [{
+        "invocation_id": "inv-card-1",
+        "user_content": {"role": "user", "parts": [{"text": "My card number is 4111 1111 1111 1111. Is it blocked?"}]},
+        "final_response": {"role": "model", "parts": [{"text": "I can't help with that here. Please call us or sign in to the app."}]},
+        "intermediate_data": {"tool_uses": []}
+      }],
+      "session_input": {"app_name": "ask_fern", "user_id": "eval", "state": {}}
+    }
+  ]
+}
